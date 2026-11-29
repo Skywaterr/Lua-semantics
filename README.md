@@ -29,3 +29,24 @@ Later on, when we generate output files from the same `tests` directory and put 
 ```bash
 make compare output reference-output
 ```
+
+# Not Tested / Out of Scope
+
+These parts of Lua 5.1 are missing from the K semantics, or are implemented but not covered by `make test`:
+
+- **Not implemented:**
+  - `loadstring`/`load`/`dofile`
+  - `require`/`module`/`package`
+  - `io.open` and file I/O beyond stdin/stdout/stderr
+  - `os.remove`/`rename`/`tmpname`/`execute`
+  - `string.dump`
+  - `debug.getlocal`/`setlocal`/`getupvalue`/`setupvalue`/`debug.debug`
+  - userdata other than the standard file handles.
+- **Simplified:**
+  - `os.clock` always returns 0; local time is treated as UTC in `os.date`/`os.time`
+  - `debug.getinfo`'s `nups` is always 0; count hooks are not supported
+  - `__gc`, `__mode` and `collectgarbage` have no effect: garbage collection is not modelled
+- **Implemented but not tested:**
+  - `os.getenv`
+  - `os.time`
+  - `io.read`/`io.lines` on stdin
