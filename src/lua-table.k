@@ -76,7 +76,8 @@ module LUA-TABLE
   rule #keyRank(_:TRef)   => 3
   rule #keyRank(_:Fn)     => 4
   rule #keyRank(_:Thread) => 5
-  rule #keyRank(_)        => 5 [owise]
+  rule #keyRank(_:Udata)  => 6
+  rule #keyRank(_)        => 7 [owise]
 
   syntax Bool ::= #keyLt(Val, Val) [function, total]
   rule #keyLt(A, B) => #keyRank(A) <Int #keyRank(B) requires #keyRank(A) =/=Int #keyRank(B)
@@ -88,6 +89,7 @@ module LUA-TABLE
   rule #keyLt(builtin(_), closure(_)) => true
   rule #keyLt(closure(I), closure(J)) => I <Int J
   rule #keyLt(thread(I), thread(J)) => I <Int J
+  rule #keyLt(file(I), file(J)) => I <Int J
   rule #keyLt(_, _) => false [owise]
 
   // Smallest key after `After` (nil: the first key); nil if none.

@@ -36,9 +36,9 @@ KOMPILED := src/lua-kompiled
 K_OUT    := k-output
 K_LOGS   := k-logs
 
-# Tests whose output depends on the machine or on timing. They are left out
-# of run-k/test until ROADMAP.md milestone M11 decides how to verify them.
-EXCLUDE  := env fib echo
+# Tests to leave out of run-k/test (e.g. ones whose output depends on the
+# machine or on timing). Empty since the tests were made deterministic.
+EXCLUDE  :=
 
 K_SRCS := $(filter-out $(patsubst %,tests/%.lua,$(EXCLUDE)),$(SRCS))
 K_OUTS := $(patsubst tests/%.lua,$(K_OUT)/%.out,$(K_SRCS))

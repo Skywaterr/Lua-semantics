@@ -173,6 +173,15 @@ Multiple `<thread>` cells. Implement `coroutine.create/resume/yield/status/wrap/
 - **debug:** `getinfo` (fields `currentline short_src what name linedefined`, levels and the `"Sl"` options) and `sethook` with `"c"` and `"r"` events. This means firing a hook call around every function call and return, including builtins (`what = "C"`).
 - Tests that turn green: `trace-calls`, `trace-globals`.
 
+**Status: done.** `make test` passes **24/24**, every test it runs. `trace-calls` and `trace-globals` pass. The three excluded tests: `env.lua` was removed and `fib.lua` lost its timings in commit `376d63d` ("Removed nondeterminism from tests"); `echo` and `fib` now match their references both in K and in `lua`, so M11 mostly comes down to taking them out of `EXCLUDE`. The new `tests/feature-debug.lua` matches real Lua line for line. It covers `getinfo` by level and by function with every option (`what`, sources, `linedefined`/`lastlinedefined`, `currentline`, `name`/`namewhat` for local, global, upvalue, field, method and for-iterator calls, the `(tail call)` pseudo-frame), tracebacks (including the `...` elision of deep stacks), the full call/return/tail-return/line hook event sequence, `gethook`, `debug.get/setmetatable`, the new math, `tonumber(s, base)`, `collectgarbage`, `os.date` and `io`. What M9 decided:
+- **Function lines:** `FuncBody` has `[locations]`. `<fdefs>` maps a closure to `#fdef(linedefined, lastlinedefined)`, with the start and end lines of the body (lua uses the line of `function`, normally the same). The main chunk is `#fdef(0, 0)`, so `what` is `"main"`.
+- **pmain:** the main chunk is called from a library frame `builtin("pmain")`, as `lua.c` calls it from a C function. That's the `[C]: ?` at the bottom of every traceback and level 3 from the main chunk, and it gets its own call/return hooks (the last line of `trace-calls`).
+- **Call sites:** frames record `#site(call expression, caller's locals)`. `getinfo`'s `namewhat` is computed only when asked: a name absent from those locals is `global`; it's `upvalue` if the calling closure captured that location, `local` otherwise. A frame that replaced tail calls has no name, except during its `tail return` hooks, when lua's count is back at 0. `getinfo`'s levels and tail-call frames use `#levelIdx`, the same counting as `#level`.
+- **Hooks** (`<hook>`, `<inHook>`): `#hookEv(event, line)` fires on every Lua and library call, every return (then one `tail return` per replaced frame) and every new statement line. For a tail call, the call hook runs with the callee on top of the replaced frame, as `luaD_precall` does it. Each hook point has a fast path guarded by `<hook> #noHook`, so programs without hooks pay nothing (life is unaffected). **Not modelled:** count hooks, and line events for backward jumps within one line (a loop written on one line fires its line only once per entry here). A pcall inside a hook that catches an error does not restore `<inHook>` (allowhook).
+- **Not modelled:** `nups` (always 0; it needs a free-variable analysis of the body), `debug.getlocal/setlocal/getupvalue/setupvalue/debug.debug`, `loadstring`/`load`/`dofile` (they need the parser at run time, which the LLVM backend does not offer), `io.open` and other files, `os.remove/rename/tmpname/execute`. `os.clock()` returns 0 (no CPU clock). **Local time is UTC** (`os.time(table)`, `os.date` without `!`). Tests should use `!` formats, since `lua` uses the machine's time zone.
+- **System hooks:** K's `#getenv` hook never returns on this backend, so `os.getenv` runs `printenv` through `#system`. stderr (`io.stderr:write`, and `lua: msg` for an uncaught error) is written with `#write(2, ...)`; stdout still goes through `<output>` so it stays in order with `print`.
+- **io** follows 5.1: `write` returns `true`. `io.stdin/stdout/stderr` are `file(fd)` userdata whose metatable (table 10) holds `write`, `read`, `lines` and friends. `read` supports `*l`, `*a`, byte counts, and `*n`, which reads the next whitespace-separated token. `io.lines()` reads stdin.
+
 ### M10 — Coverage beyond the given tests
 Add focused tests (`tests/feature-*.lua`) for the parts the 15 programs never touch, each generated with `make generate`:
 - `repeat` scope
@@ -190,11 +199,13 @@ Add focused tests (`tests/feature-*.lua`) for the parts the 15 programs never to
 - string comparison (byte order)
 - integer-valued float keys
 
-### M11 — Verify the set-aside tests (later)
+### M11 — Verify the set-aside tests
 Pick a strategy for `env`, `fib` and `echo` once the rest is green. Candidate options, to be decided then:
 - Generate both outputs on the same machine in the same run (real `lua` and `krun` back to back), so `$USER`/`$PATH` and `arg[0]` agree.
 - Feed K a fixed environment through a config variable and regenerate the reference with the same values (`env -i USER=… PATH=… lua tests/env.lua`).
 - For `fib`, mask the timing column before comparing (a filter step in `compare`), or check only the `value`/`evals` columns.
+
+**Status: done.** `make test` runs every test in `tests/` and passes **26/26**. The nondeterminism was removed from the tests themselves (commit `376d63d`: `env.lua` deleted, `fib.lua` no longer prints `os.clock` timings), so none of the options above was needed. `echo` is deterministic because `make` always runs it as `tests/echo.lua` from the repo root, which `klua` passes on as `arg[0]`. The Makefile's `EXCLUDE` is now empty; the variable stays for future machine-dependent tests.
 
 ### Explicitly out of scope
 Exact behavior that only shows up through garbage collection (`__gc`, weak tables via `__mode`, `collectgarbage` counts); `string.dump` and bytecode loading; real file I/O beyond stdout and stderr; `os.execute`/`remove`/`rename`; userdata; and printed addresses (`table: 0x…`). Addresses differ between runs anyway, so print something like `table: 0x<id>`.

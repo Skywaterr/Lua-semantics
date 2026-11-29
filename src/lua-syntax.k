@@ -40,6 +40,7 @@ module LUA-COMMON
   syntax Stmt [locations]
   syntax LastStmt [locations]
   syntax PStmt [locations]
+  syntax FuncBody [locations]   // function lines for debug.getinfo
 
   syntax LastStmt ::= "return" Exps
                     | "return" Exps ";"

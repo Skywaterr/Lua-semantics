@@ -258,7 +258,8 @@ module LUA-EVAL
   rule <k> O:Val ~> #methodArgs(N, A, E) => #index(O, N) ~> #idxCtx(E) ~> #methodFn(O, A, N) ...</k>
   rule <k> F:Val ~> #methodFn(O, A, N) => #args(A) ~> #prepend(O) ~> #applyTo(F, #method(N)) ...</k>
   rule <k> #vals(L) ~> #prepend(O) => #vals(ListItem(O) L) ...</k>
-  rule <k> #vals(L) ~> #applyTo(F, E) => #applyE(F, L, E) ...</k> requires #type(F) ==String "function"
+  rule <k> #vals(L) ~> #applyTo(F, E) => #applyE(F, L, #site(E, Env)) ...</k> <env> Env </env>
+    requires #type(F) ==String "function"
   rule <k> #vals(L) ~> #applyTo(F, E) => #getTM(F, "__call") ~> #callTM(F, L, E) ...</k>
     requires #type(F) =/=String "function"
 
@@ -270,8 +271,15 @@ module LUA-EVAL
   // rules use owise among themselves.)
   syntax KItem ::= #callTM(Val, List, K) | #pushC(Val, K) | "#popC"
   rule <k> #applyE(F, Args, E) => #pushC(F, E) ~> #applyB(F, Args) ~> #popC ...</k> requires #isLibFn(F)
+  // Call and return hooks fire inside the library function's frame.
   rule <k> #pushC(F, E) => .K ...</k> <callStack> S => ListItem(#frame(F, 0, -1, E)) S </callStack>
+       <hook> #noHook </hook> [priority(40)]
+  rule <k> #pushC(F, E) => #hookEv("call", nil) ...</k> <callStack> S => ListItem(#frame(F, 0, -1, E)) S </callStack>
   rule <k> #vals(R) ~> #popC => #vals(R) ...</k> <callStack> ListItem(_) S => S </callStack>
+       <hook> #noHook </hook> [priority(40)]
+  rule <k> #vals(R) ~> #popC => #hookEv("return", nil) ~> #popCNow ~> #vals(R) ...</k>
+  syntax KItem ::= "#popCNow"
+  rule <k> #popCNow => .K ...</k> <callStack> ListItem(_) S => S </callStack>
   rule <k> #applyE(F, Args, _) => #getTM(F, "__call") ~> #callTM(F, Args, .K) ...</k>
     requires #type(F) =/=String "function"
   rule <k> H:Val ~> #callTM(F, Args, _) => #apply(H, ListItem(F) Args) ...</k> requires #type(H) ==String "function"
@@ -372,6 +380,12 @@ module LUA-EVAL
   rule <k> #exec(#location(S:PStmt, _, L, _, _, _)) => #setLine(L) ~> #exec(S) ...</k>
   rule <k> #last(#location(S:LastStmt, _, L, _, _, _)) => #setLine(L) ~> #last(S) ...</k>
   rule <k> #setLine(L) => .K ...</k> <callStack> ListItem(#frame(_, _, (_ => L), _)) ... </callStack>
+       <hook> #noHook </hook> [priority(40)]
+  // The line hook fires when a statement on a different line starts (lua
+  // also fires it on a backward jump to the same line, e.g. a loop written
+  // on one line; that is not modelled).
+  rule <k> #setLine(L) => #if Old =/=Int L #then #hookEv("line", Int2Float(L, 53, 11)) #else .K #fi ...</k>
+       <callStack> ListItem(#frame(_, _, (Old => L), _)) ... </callStack>
 
   rule <k> #exec((;):Stmt) => .K ...</k>
   rule <k> #exec(; P:PStmt) => #exec(P) ...</k>

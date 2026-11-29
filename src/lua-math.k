@@ -1,6 +1,7 @@
-// The math library (lmathlib.c), the part that maps directly onto K floats,
-// plus math.random reproducing glibc's rand(), which is what lua uses.
-// log10, frexp, ldexp, modf and the hyperbolic functions come in M9.
+// The math library (lmathlib.c), with math.random reproducing glibc's
+// rand(), which is what lua uses. K has no hyperbolic functions, so sinh,
+// cosh and tanh are computed from exp (a series near 0), which can differ
+// from libm in the last bits.
 
 requires "lua-table.k"
 
@@ -22,6 +23,10 @@ module LUA-MATH
          "randomseed" |-> builtin("math.randomseed")
          "sin"   |-> builtin("math.sin")   "sqrt"  |-> builtin("math.sqrt")
          "tan"   |-> builtin("math.tan")
+         "cosh"  |-> builtin("math.cosh")  "frexp" |-> builtin("math.frexp")
+         "ldexp" |-> builtin("math.ldexp") "log10" |-> builtin("math.log10")
+         "modf"  |-> builtin("math.modf")  "sinh"  |-> builtin("math.sinh")
+         "tanh"  |-> builtin("math.tanh")
 
   // --------------------------------------------- one and two arguments
   // Arguments are numbers or numeric strings (luaL_checknumber).
@@ -30,7 +35,8 @@ module LUA-MATH
                orBool N ==String "math.atan" orBool N ==String "math.ceil" orBool N ==String "math.cos"
                orBool N ==String "math.deg" orBool N ==String "math.exp" orBool N ==String "math.floor"
                orBool N ==String "math.log" orBool N ==String "math.rad" orBool N ==String "math.sin"
-               orBool N ==String "math.sqrt" orBool N ==String "math.tan"
+               orBool N ==String "math.sqrt" orBool N ==String "math.tan" orBool N ==String "math.log10"
+               orBool N ==String "math.sinh" orBool N ==String "math.cosh" orBool N ==String "math.tanh"
   rule #isMath2(N) => N ==String "math.fmod" orBool N ==String "math.pow" orBool N ==String "math.atan2"
 
   rule <k> #applyB(builtin(N), ListItem(X:Val) _) => #vals(ListItem(#math1(N, {#tonumber(X)}:>Float))) ...</k>
@@ -65,6 +71,53 @@ module LUA-MATH
   rule #math1("math.sin", X)   => sinFloat(X)
   rule #math1("math.sqrt", X)  => sqrtFloat(X)
   rule #math1("math.tan", X)   => tanFloat(X)
+  rule #math1("math.log10", X) => #log10(X)
+  rule #math1("math.sinh", X)  => #sinh(X)
+  rule #math1("math.cosh", X)  => (expFloat(X) +Float expFloat(--Float X)) /Float 2.0
+  rule #math1("math.tanh", X)  => #tanh(X)
+
+  // log(x)/log(10) is off by an ulp for some powers of 10; those are exact.
+  syntax Float ::= #log10(Float) [function, total]
+  rule #log10(X) => roundFloat(logFloat(X) /Float logFloat(10.0), 53, 11)
+    requires notBool (X >Float 0.0 andBool notBool isInfinite(X)
+                      andBool Int2Float(10, 53, 11) ^Float #roundToInt(logFloat(X) /Float logFloat(10.0)) ==Float X)
+  rule #log10(X) => #roundToInt(logFloat(X) /Float logFloat(10.0)) [owise]
+  syntax Float ::= #roundToInt(Float) [function, total]
+  rule #roundToInt(X) => floorFloat(X +Float 0.5)
+
+  syntax Float ::= #sinh(Float) [function, total] | #tanh(Float) [function, total]
+  rule #sinh(X) => X +Float X *Float X *Float X /Float 6.0 requires absFloat(X) <Float 0.00001
+  rule #sinh(X) => (expFloat(X) -Float expFloat(--Float X)) /Float 2.0 [owise]
+  rule #tanh(X) => #if X >Float 0.0 #then 1.0 #else -1.0 #fi requires absFloat(X) >Float 20.0
+  rule #tanh(X) => #sinh(X) /Float ((expFloat(X) +Float expFloat(--Float X)) /Float 2.0) [owise]
+
+  // frexp(x) = m, e with x = m * 2^e and 0.5 <= |m| < 1; ldexp(m, e) =
+  // m * 2^e; modf(x) = integral part, fractional part (both with x's sign).
+  rule <k> #applyB(builtin("math.frexp"), ListItem(X:Val) _) => #vals(#frexp({#tonumber(X)}:>Float)) ...</k>
+    requires isFloat(#tonumber(X))
+  rule <k> #applyB(builtin("math.ldexp"), ListItem(X:Val) ListItem(E:Val) _)
+        => #vals(ListItem(#scale2({#tonumber(X)}:>Float, #truncInt({#tonumber(E)}:>Float)))) ...</k>
+    requires isFloat(#tonumber(X)) andBool isFloat(#tonumber(E))
+  rule <k> #applyB(builtin("math.modf"), ListItem(X:Val) _) => #vals(#modf({#tonumber(X)}:>Float)) ...</k>
+    requires isFloat(#tonumber(X))
+  rule <k> #applyB(builtin(N), Args) => #numArgError(N, Args, 1) ...</k>
+    requires (N ==String "math.frexp" orBool N ==String "math.modf")
+     andBool notBool (size(Args) >=Int 1 andBool isFloat(#tonumber(#head(Args))))
+  rule <k> #applyB(builtin("math.ldexp"), Args) => #numArgError("math.ldexp", Args, 1) ...</k>
+    requires notBool (size(Args) >=Int 2 andBool isFloat(#tonumber(#head(Args))) andBool isFloat(#tonumber(#head(#tail(Args)))))
+
+  syntax List ::= #frexp(Float) [function, total] | #modf(Float) [function, total]
+  rule #frexp(X) => ListItem(X) ListItem(0.0) requires X ==Float 0.0 orBool isNaN(X) orBool isInfinite(X)
+  // subnormals: scale up first (exponentFloat reports the minimum for them)
+  rule #frexp(X) => #frexpAdj(#frexp(X *Float #pow2(54)), 54)
+    requires X =/=Float 0.0 andBool notBool isNaN(X) andBool notBool isInfinite(X) andBool absFloat(X) <Float #scale2(1.0, -1022)
+  rule #frexp(X) => ListItem(#scale2(X, 0 -Int (exponentFloat(X) +Int 1))) ListItem(Int2Float(exponentFloat(X) +Int 1, 53, 11)) [owise]
+  syntax List ::= #frexpAdj(List, Int) [function, total]
+  rule #frexpAdj(ListItem(M) ListItem(E:Float), K) => ListItem(M) ListItem(E -Float Int2Float(K, 53, 11))
+  rule #frexpAdj(L, _) => L [owise]
+  rule #modf(X) => ListItem(X) ListItem(#withSign(signFloat(X), 0.0)) requires isInfinite(X)
+  rule #modf(X) => ListItem(X) ListItem(X) requires isNaN(X)
+  rule #modf(X) => ListItem(truncFloat(X)) ListItem(X -Float truncFloat(X)) [owise]
   rule #math1(_, _) => NaN [owise]
 
   syntax Float ::= #math2(String, Float, Float) [function, total]

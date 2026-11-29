@@ -10,7 +10,8 @@ module LUA-VALUES
   // Every Lua 5.1 number is a double, so numbers are K Floats (53-bit
   // precision, 11 exponent bits). Strings are K Strings whose characters are
   // all in 0..255, one per Lua byte (see scripts/klua).
-  syntax Val  ::= Nil | Bool | Float | String | TRef | Fn | Thread
+  syntax Val  ::= Nil | Bool | Float | String | TRef | Fn | Thread | Udata
+  syntax Udata ::= file(Int)             // a file handle on a file descriptor (io)
   syntax Thread ::= thread(Int)          // a coroutine, by id in <coroutines>
   syntax TRef ::= tref(Int)                // a table, by id in <tables>
   syntax Fn   ::= builtin(String)          // a library function, by name
@@ -41,6 +42,7 @@ module LUA-VALUES
   rule #type(_:TRef)   => "table"
   rule #type(_:Fn)     => "function"
   rule #type(_:Thread) => "thread"
+  rule #type(_:Udata)  => "userdata"
 
   // Raw equality (no metamethods): numbers by value, so 0 == -0 and
   // NaN ~= NaN; everything else by identity or contents.

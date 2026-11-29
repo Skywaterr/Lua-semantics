@@ -4,32 +4,41 @@
 // string live in lua-table.k, lua-math.k and lua-string.k. The rest arrives with later
 // milestones (see ROADMAP.md).
 
-requires "lua-coroutine.k"
+requires "lua-os.k"
 
 module LUA-STDLIB
-  imports LUA-COROUTINE
+  imports LUA-OS
 
-  // Tables 0-7: _G, io, table, math, arg (the interpreter name at -1 and
+  // Tables 0-9: _G, io, table, math, arg (the interpreter name at -1 and
   // the script name at 0, as lua.c sets it up), string, the metatable of
-  // strings, coroutine.
+  // strings, coroutine, debug, the registry (debug.getregistry), the
+  // methods and metatable of file handles, os.
   rule <k> #init => .K ...</k>
        <args> Script </args>
        <tables> _ => 0 |-> #tbl(#globals, 0, nil)
-                     1 |-> #tbl("write" |-> builtin("io.write"), 0, nil)
+                     1 |-> #tbl(#ioLib, 0, nil)
                      2 |-> #tbl(#tableLib, 0, nil)
                      3 |-> #tbl(#mathLib, 0, nil)
                      4 |-> #tbl((-1.0 |-> "lua" 0.0 |-> Script), 0, nil)
                      5 |-> #tbl(#stringLib, 0, nil)
                      6 |-> #tbl("__index" |-> tref(5), 0, nil)
                      7 |-> #tbl(#coroutineLib, 0, nil)
+                     8 |-> #tbl(#debugLib, 0, nil)
+                     9 |-> #tbl(.Map, 0, nil)
+                     10 |-> #tbl(#fileLib, 0, nil)
+                     11 |-> #tbl(#osLib, 0, nil)
        </tables>
-       <nextTable> _ => 8 </nextTable>
+       <nextTable> _ => 12 </nextTable>
 
   syntax Map ::= "#globals" [function, total]
   rule #globals =>
          "_G"       |-> tref(0)
          "_VERSION" |-> "Lua 5.1"
          "coroutine" |-> tref(7)
+         "collectgarbage" |-> builtin("collectgarbage")
+         "debug"    |-> tref(8)
+         "gcinfo"   |-> builtin("gcinfo")
+         "os"       |-> tref(11)
          "assert"   |-> builtin("assert")
          "error"    |-> builtin("error")
          "arg"      |-> tref(4)
@@ -70,6 +79,7 @@ module LUA-STDLIB
   rule #tostr(gmatchIter(I)) => "function: 0x" +String #hex8(I +Int 268435457)
   rule #tostr(coWrap(I)) => "function: 0x" +String #hex8(I +Int 536870913)
   rule #tostr(thread(I)) => "thread: 0x" +String #hex8(I +Int 805306369)
+  rule #tostr(file(I)) => "file (0x" +String #hex8(I +Int 1073741825) +String ")"
 
   syntax String ::= #hex8(Int) [function, total]
   rule #hex8(I) => #rep("0", 8 -Int lengthString(Base2String(I, 16))) +String Base2String(I, 16)
@@ -96,18 +106,6 @@ module LUA-STDLIB
   rule <k> S:Val ~> #printWrite(_) => #error("'tostring' must return a string to 'print'") ...</k>
     requires #tostringCoerce(S) ==K nil
 
-  // ------------------------------------------------------------ io.write
-  // Strings are written as they are, numbers with %.14g; anything else is
-  // an error.
-  syntax KItem ::= #writeAll(List, Int)
-  rule <k> #applyB(builtin("io.write"), Args) => #writeAll(Args, 1) ...</k>
-  rule <k> #writeAll(ListItem(V:Val) L, N) => #output({#tostringCoerce(V)}:>String) ~> #writeAll(L, N +Int 1) ...</k>
-    requires #tostringCoerce(V) =/=K nil
-  rule <k> #writeAll(ListItem(V:Val) _, N)
-        => #badArg(N, "string expected, got " +String #type(V)) ...</k>
-    requires #tostringCoerce(V) ==K nil
-  rule <k> #writeAll(.List, _) => #vals(.List) ...</k>
-
   // ------------------------------------------------- type, tostring, tonumber
   rule <k> #applyB(builtin("type"), ListItem(V:Val) _) => #vals(ListItem(#type(V))) ...</k>
   // tostring uses __tostring if there is one (returning whatever it returns).
@@ -117,6 +115,53 @@ module LUA-STDLIB
   rule <k> H:Val ~> #tostringTM(V) => #apply(H, ListItem(V)) ~> #first ~> #toVals ...</k> requires H =/=K nil
   rule <k> #applyB(builtin("tonumber"), ListItem(V:Val)) => #vals(ListItem(#tonumber(V))) ...</k>
   rule <k> #applyB(builtin("tonumber"), ListItem(V:Val) ListItem(10.0)) => #vals(ListItem(#tonumber(V))) ...</k>
+  // tonumber(s, base): strtoul, so surrounding whitespace and a sign are
+  // allowed (a negative value wraps around as an unsigned long).
+  rule <k> #applyB(builtin("tonumber"), ListItem(V:Val) ListItem(B:Float)) => #vals(ListItem(#tonumberBase(#trim(#str(V)), #truncInt(B)))) ...</k>
+    requires B =/=Float 10.0 andBool 2 <=Int #truncInt(B) andBool #truncInt(B) <=Int 36 andBool #isStrArg(V)
+  rule <k> #applyB(builtin("tonumber"), ListItem(_) ListItem(B:Float)) => #badArg(2, "base out of range") ...</k>
+    requires notBool (2 <=Int #truncInt(B) andBool #truncInt(B) <=Int 36)
+
+  syntax Val ::= #tonumberBase(String, Int) [function, total] | #baseDigits(String, Int, Bool) [function, total]
+  rule #tonumberBase(S, B) => #baseDigits(substrString(S, 1, lengthString(S)), B, true) requires #startsWith(S, "-")
+  rule #tonumberBase(S, B) => #baseDigits(substrString(S, 1, lengthString(S)), B, false) requires #startsWith(S, "+")
+  rule #tonumberBase(S, B) => #baseDigits(S, B, false) [owise]
+  rule #baseDigits(S, 16, Neg) => #baseDigits(substrString(S, 2, lengthString(S)), 16, Neg)
+    requires (#startsWith(S, "0x") orBool #startsWith(S, "0X")) andBool lengthString(S) >Int 2
+  rule #baseDigits(S, B, Neg) => Int2Float(#if Neg #then 18446744073709551616 -Int #digitsValue(S, B, 0, 0) #else #digitsValue(S, B, 0, 0) #fi, 53, 11)
+    requires lengthString(S) >Int 0 andBool #allDigits(S, B, 0) [owise]
+  rule #baseDigits(_, _, _) => nil [owise]
+  syntax Bool ::= #allDigits(String, Int, Int) [function, total]
+  rule #allDigits(S, _, I) => true requires I >=Int lengthString(S)
+  rule #allDigits(S, B, I) => #digitOf(#charAt(S, I)) <Int B andBool #allDigits(S, B, I +Int 1) [owise]
+  syntax Int ::= #digitsValue(String, Int, Int, Int) [function, total] | #digitOf(String) [function, total]
+  rule #digitsValue(S, _, I, Acc) => Acc requires I >=Int lengthString(S)
+  rule #digitsValue(S, B, I, Acc) => #digitsValue(S, B, I +Int 1, Acc *Int B +Int #digitOf(#charAt(S, I))) [owise]
+  rule #digitOf(C) => ordChar(C) -Int 48 requires ordChar(C) >=Int 48 andBool ordChar(C) <=Int 57
+  rule #digitOf(C) => ordChar(C) -Int 87 requires ordChar(C) >=Int 97 andBool ordChar(C) <=Int 122
+  rule #digitOf(C) => ordChar(C) -Int 55 requires ordChar(C) >=Int 65 andBool ordChar(C) <=Int 90
+  rule #digitOf(_) => 99 [owise]
+
+  // collectgarbage(opt = "collect" [, arg]) and gcinfo(): there is no
+  // collector; "count" reports an estimate of the memory in use, in KB.
+  rule <k> #applyB(builtin("collectgarbage"), Args) => #vals(ListItem(#gcResult(#gcOpt(Args), size(St) +Int size(Ts)))) ...</k>
+       <store> St </store> <tables> Ts </tables>
+    requires #gcOk(#gcOpt(Args))
+  rule <k> #applyB(builtin("collectgarbage"), Args) => #badArg(1, "invalid option '" +String #gcOpt(Args) +String "'") ...</k>
+    requires notBool #gcOk(#gcOpt(Args))
+  rule <k> #applyB(builtin("gcinfo"), _) => #vals(ListItem(#ik((size(St) +Int size(Ts)) /Int 16 +Int 1))) ...</k>
+       <store> St </store> <tables> Ts </tables>
+  syntax String ::= #gcOpt(List) [function, total]
+  rule #gcOpt(ListItem(S:String) _) => S
+  rule #gcOpt(_) => "collect" [owise]
+  syntax Bool ::= #gcOk(String) [function, total]
+  rule #gcOk(S) => S ==String "collect" orBool S ==String "count" orBool S ==String "stop" orBool S ==String "restart"
+            orBool S ==String "step" orBool S ==String "setpause" orBool S ==String "setstepmul"
+  syntax Val ::= #gcResult(String, Int) [function, total]
+  rule #gcResult("count", N) => Int2Float(N, 53, 11) /Float 16.0 +Float 1.0
+  rule #gcResult("step", _) => false   // "the step did not finish a cycle"
+  rule #gcResult(S, _) => 200.0 requires S ==String "setpause" orBool S ==String "setstepmul"
+  rule #gcResult(_, _) => 0.0 [owise]
   rule <k> #applyB(builtin(N), .List) => #badArg(1, "value expected") ...</k>
     requires N ==String "type" orBool N ==String "tostring" orBool N ==String "tonumber"
 

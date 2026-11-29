@@ -14,6 +14,8 @@
 //   lua-format.k   LUA-FORMAT   string.format conversions
 //   lua-string.k   LUA-STRING   string library, string methods
 //   lua-coroutine.k LUA-COROUTINE coroutine library (resume/yield)
+//   lua-debug.k    LUA-DEBUG    debug library: getinfo, hooks, traceback
+//   lua-os.k       LUA-OS       os and io libraries
 //   lua-stdlib.k   LUA-STDLIB   the global table and library functions
 
 requires "lua-stdlib.k"

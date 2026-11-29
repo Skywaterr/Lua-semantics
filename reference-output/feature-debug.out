@@ -1,0 +1,80 @@
+Lua	tests/feature-debug.lua	@tests/feature-debug.lua	10	15	11	f	local	true
+main	tests/feature-debug.lua	@tests/feature-debug.lua	0	0	16	nil		true
+C	[C]	=[C]	-1	-1	-1	nil		true
+Lua	tests/feature-debug.lua	@tests/feature-debug.lua	10	15	11	nil		true
+tail	(tail call)	=(tail call)	-1	-1	-1			false
+main	tests/feature-debug.lua	@tests/feature-debug.lua	0	0	18	nil		true
+C	[C]	=[C]	-1	-1	-1	nil		true
+Lua	tests/feature-debug.lua	@tests/feature-debug.lua	10	15	nil	nil	nil	false
+nil
+nil	nil	nil	nil	nil	22	nil	nil	false
+nil	nil	nil	nil	nil	nil	m	method	false
+nil	nil	nil	nil	nil	nil	m	field	false
+nil	nil	nil	nil	nil	nil	globalfn	global	false
+nil	nil	nil	nil	nil	nil	up	upvalue	false
+nil	nil	nil	nil	nil	nil	nil		false
+msg
+stack traceback:
+	tests/feature-debug.lua:33: in main chunk
+	[C]: ?
+stack traceback:
+	tests/feature-debug.lua:34: in main chunk
+	[C]: ?
+in deep
+stack traceback:
+	tests/feature-debug.lua:35: in function 'deep'
+	tests/feature-debug.lua:36: in function 'mid'
+	tests/feature-debug.lua:37: in main chunk
+	[C]: ?
+from level 2
+stack traceback:
+	[C]: ?
+true	table
+deep recursion
+stack traceback:
+	tests/feature-debug.lua:40: in function 'recurse'
+	tests/feature-debug.lua:40: in function 'recurse'
+	tests/feature-debug.lua:40: in function 'recurse'
+	tests/feature-debug.lua:40: in function 'recurse'
+	tests/feature-debug.lua:40: in function 'recurse'
+	tests/feature-debug.lua:40: in function 'recurse'
+	tests/feature-debug.lua:40: in function 'recurse'
+	tests/feature-debug.lua:40: in function 'recurse'
+	tests/feature-debug.lua:40: in function 'recurse'
+	tests/feature-debug.lua:40: in function 'recurse'
+	tests/feature-debug.lua:40: in function 'recurse'
+	...
+	tests/feature-debug.lua:40: in function 'recurse'
+	tests/feature-debug.lua:40: in function 'recurse'
+	tests/feature-debug.lua:40: in function 'recurse'
+	tests/feature-debug.lua:40: in function 'recurse'
+	tests/feature-debug.lua:40: in function 'recurse'
+	tests/feature-debug.lua:40: in function 'recurse'
+	tests/feature-debug.lua:40: in function 'recurse'
+	tests/feature-debug.lua:40: in function 'recurse'
+	tests/feature-debug.lua:41: in main chunk
+	[C]: ?
+function
+return:sethook call:tailer call:callee return:nil tail return:tailer call:gethook return:gethook call:type return:type call:print call:nil return:nil return:print call:sethook
+nil		0
+line:56:nil line:57:nil line:58:nil
+return	nil
+call	nil
+return	nil
+call	nil
+true	cr	0
+locked	table
+nil
+true	table
+3	0.30102999566398	0.5	-0.75	0	6	3	-3	5	0
+1.1752011936438	1.5430806348152	0.76159415595576	0	1
+255	35	511	nil	16	nil	31	nil
+true	0	false	200	true
+false	false	bad argument #1 to '?' (invalid option 'bogus')
+2023-11-14 22:13:20 Tuesday November 318 2 PM 10 23 Tue Nov Tue Nov 14 22:13:20 2023 11/14/23 22:13:20 %
+2023	11	14	22	13	20	3	318	false
+6	nil	C	number	number
+false	field 'day' missing in date table
+abc
+true	true
+file	nil	userdata	true

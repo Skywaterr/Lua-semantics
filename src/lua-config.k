@@ -6,6 +6,7 @@ requires "lua-literal.k"
 module LUA-CONFIG
   imports LUA-LITERAL
   imports K-LOCATIONS
+  imports K-IO
 
   syntax KItem ::= "#init" | #chunk(Block)
 
@@ -31,6 +32,9 @@ module LUA-CONFIG
   // <coroutines> Id |-> #co(status, saved continuation, env, varargs,
   //           call stack) for every coroutine (see LUA-COROUTINE)
   // <curCo>   the running coroutine, -1 for the main thread
+  // <fdefs>   closure Id |-> #fdef(linedefined, lastlinedefined)
+  // <hook>    the debug hook (debug.sethook); <inHook> while it runs, so
+  //           that hooks do not fire inside it
   // <args>    the script name, which becomes arg[0] (M4)
   // krun exits with <exit-code>: 1 until <k> empties, so a stuck run or an
   // error fails.
@@ -53,6 +57,9 @@ module LUA-CONFIG
       <coroutines> .Map </coroutines>
       <curCo> -1 </curCo>
       <nextCo> 0 </nextCo>
+      <fdefs> .Map </fdefs>
+      <hook> #noHook </hook>
+      <inHook> false </inHook>
       <nextFn> 0 </nextFn>
       <args> $ARGS:String </args>
       <output stream="stdout"> .List </output>
@@ -96,7 +103,7 @@ module LUA-CONFIG
   rule <k> #throw(V) ~> #catch(Env, VA, St, H) => #caught(V, H) ...</k>
        <env> _ => Env </env> <varargs> _ => VA </varargs> <callStack> _ => St </callStack>
   rule <k> #throw(_) ~> (I:KItem => .K) ...</k> requires notBool isCatchItem(I)
-  rule <k> #throw(V) => #halted(V) </k>
+  rule <k> #throw(V) => #write(2, "lua: " +String #errMsg(V) +String "\n") ~> #halted(V) </k>
        <errors> ... .List => ListItem("lua: " +String #errMsg(V) +String "\n") </errors>
   // pcall: (false, error); xpcall: (false, handler(error)). A normal
   // return gives (true, results...).
@@ -174,6 +181,25 @@ module LUA-CONFIG
   // A closure's data: parameters, vararg?, needs the `arg` table?, body,
   // captured Name |-> Loc map, environment table. See LUA-FUNCTION.
   syntax FunInfo ::= #fun(List, Bool, Bool, Block, Map, Val)
+  syntax FunDef ::= #fdef(Int, Int)
+
+  // ----------------------------------------------------------- hooks
+  // #hookEv(event, line or nil) calls the hook if its mask asks for the
+  // event ("c": call, "r": return and tail return, "l": line) and no hook
+  // is running (lua's allowhook). The hook gets (event, line).
+  syntax HookState ::= "#noHook" | #hook(Val, String, Int)
+  syntax KItem ::= #hookEv(String, Val) | "#hookDone"
+  rule <k> #hookEv(Ev, Ln) => #apply(H, ListItem(Ev) ListItem(Ln)) ~> #discard ~> #hookDone ...</k>
+       <hook> #hook(H, M, _) </hook> <inHook> false => true </inHook>
+    requires #maskHas(M, Ev)
+  rule <k> #hookEv(_, _) => .K ...</k> [owise]
+  rule <k> #hookDone => .K ...</k> <inHook> _ => false </inHook>
+  syntax Bool ::= #maskHas(String, String) [function, total]
+  rule #maskHas(M, "call") => findString(M, "c", 0) >=Int 0
+  rule #maskHas(M, "return") => findString(M, "r", 0) >=Int 0
+  rule #maskHas(M, "tail return") => findString(M, "r", 0) >=Int 0
+  rule #maskHas(M, "line") => findString(M, "l", 0) >=Int 0
+  rule #maskHas(_, _) => false [owise]
   syntax Frame ::= #frame(Val, Int, Int, K)
 
   // The environment globals are read from and written to: the innermost
@@ -191,14 +217,19 @@ module LUA-CONFIG
   rule <k> #badArg(N, Msg) => #error(#badArgMsg(N, Msg, E)) ...</k>
        <callStack> ListItem(#frame(_, _, _, E)) ... </callStack>
   syntax String ::= #badArgMsg(Int, String, K) [function, total]
-  rule #badArgMsg(1, Msg, #method(Name)) => "calling '" +String Name +String "' on bad self (" +String Msg +String ")"
-  rule #badArgMsg(N, Msg, #method(Name)) => "bad argument #" +String Int2String(N -Int 1) +String " to '" +String Name +String "' (" +String Msg +String ")"
+  rule #badArgMsg(1, Msg, #site(#method(Name), _)) => "calling '" +String Name +String "' on bad self (" +String Msg +String ")"
+  rule #badArgMsg(N, Msg, #site(#method(Name), _)) => "bad argument #" +String Int2String(N -Int 1) +String " to '" +String Name +String "' (" +String Msg +String ")"
     requires N =/=Int 1
   rule #badArgMsg(N, Msg, E) => "bad argument #" +String Int2String(N) +String " to '" +String #callName(E) +String "' (" +String Msg +String ")" [owise]
+
+  // A call expression together with the caller's locals when the call was
+  // made, which is what getobjname looks at (debug.getinfo's namewhat).
+  syntax KItem ::= #site(K, Map)
 
   // The name getfuncname would find for a call expression.
   syntax KItem ::= #method(String) | "#forgen"
   syntax String ::= #callName(K) [function, total]
+  rule #callName(#site(E, _)) => #callName(E)
   rule #callName(X:Name) => Name2String(X)
   rule #callName(_:NPrefix . N:Name) => Name2String(N)
   rule #callName(_:PPrefix . N:Name) => Name2String(N)
@@ -225,7 +256,7 @@ module LUA-CONFIG
   syntax KItem ::= #metaOf(Val) | #getTM(Val, String) | #tmK(String) | #tmFrom(Val, String)
   rule <k> #metaOf(tref(T)) => Mt ...</k> <tables> ... T |-> #tbl(_, _, Mt) ... </tables>
   rule <k> #metaOf(_:String) => SM ...</k> <strMeta> SM </strMeta>
-  rule <k> #metaOf(V) => nil ...</k> requires notBool (isTRef(V) orBool isString(V))
+  rule <k> #metaOf(V) => nil ...</k> requires notBool (isTRef(V) orBool isString(V) orBool isUdata(V))
   // A metamethod: the event's field in the metatable, read raw.
   rule <k> #getTM(V, E) => #metaOf(V) ~> #tmK(E) ...</k>
   rule <k> Mt:Val ~> #tmK(E) => #tmFrom(Mt, E) ...</k>
