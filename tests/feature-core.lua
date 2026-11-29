@@ -1,5 +1,6 @@
 -- M2 feature test: core evaluation without user functions or table
 -- constructors. Expected output comes from real Lua 5.1.5 (make generate).
+-- (Cases where the semantics follows the manual rather than lua are in tests/spec/.)
 
 -- number formatting (%.14g)
 print(1, -1, 0.5, 100, 1e14, 1e15, 123456789012345, 2^53, 0.1, 1/3, -1e-5, 1e-4)
@@ -13,7 +14,7 @@ print(7 % 3, -7 % 3, 7 % -3, 5.5 % 2, 2 ^ 3 ^ 2, 1 + 2 * 3 - 4 / 2)
 -- string <-> number coercion
 print("10" + 5, "0x10" * 1, " 3 " * 2, "1e2" / 4, 10 .. "", 1.5 .. "|", 1e15 .. "")
 print(tonumber("  0x1A  "), tonumber("1e"), tonumber(" .5"), tonumber("5."), tonumber(""))
-print(tonumber("0x"), tonumber("1 2"), tonumber("-0x10"), tonumber("inf"), tonumber("1e400"))
+print(tonumber("0x"), tonumber("1 2"), tonumber("-0x10"), tonumber("1e400"))
 print(tonumber(42), tonumber(nil), tonumber(true), tonumber("12", 10))
 
 -- comparison and equality

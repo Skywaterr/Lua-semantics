@@ -34,12 +34,13 @@ module LUA-FUNCTION
   rule <k> #mkMethodL(( PL:ParList ) B:Block end, L1, L2)
         => #newClosure(ListItem(String2Name("self")) #parNames(PL), #parVararg(PL), B, L1, L2) ...</k>
 
-  // A vararg function also gets the Lua 5.0-style local `arg` table
-  // (LUA_COMPAT_VARARG, on in 5.1.5's default build). A new closure gets
-  // the environment of the function that creates it.
+  // A new closure gets the environment of the function that creates it.
+  // A vararg function has only `...` (manual §2.5.9): no Lua 5.0-style
+  // local `arg` table, which lua builds with LUA_COMPAT_VARARG (§7.1), so
+  // the third #fun field (NeedsArg) is always false.
   rule <k> #newClosure(Ps, IsVA, B, L1, L2) => #genv ~> #newClosureE(Ps, IsVA, B, L1, L2) ...</k>
   rule <k> FE:Val ~> #newClosureE(Ps, IsVA, B, L1, L2) => closure(I) ...</k>
-       <funcs> Fs => Fs [ I <- #fun(Ps, IsVA, IsVA, B, Env, FE) ] </funcs>
+       <funcs> Fs => Fs [ I <- #fun(Ps, IsVA, false, B, Env, FE) ] </funcs>
        <fdefs> Ds => Ds [ I <- #fdef(L1, L2) ] </fdefs>
        <nextFn> I => I +Int 1 </nextFn>
        <env> Env </env>
@@ -85,15 +86,16 @@ module LUA-FUNCTION
   // ======================================================= calling
 
   syntax KItem ::= #enter(Int, FunInfo, List, Int, K) | #tailRets(Int)
-                 | #bindParams(List, List) | #argTable(Bool, List) | #bindVal(Name)
+                 | #bindParams(List, List)
                  | "#return" | #returnTarget(Map, List, Int, Int)
                  | #popFrame(Map, List, Int, Int)
   rule <k> #applyE(closure(I), Args, E) => #enter(I, F, Args, 0, E) ...</k>
-       <funcs> ... I |-> F:FunInfo ... </funcs>
+       <funcs> ... I |-> F:FunInfo ... </funcs> <callStack> S </callStack>
+    requires size(S) <Int 16383
   // #enter(closure id, its data, arguments, tail calls this frame replaced,
   // call expression)
-  rule <k> #enter(I, #fun(Ps, IsVA, NA, B, CEnv, _), Args, Tails, E)
-        => #bindParams(Ps, Args) ~> #argTable(NA, #drop(size(Ps), Args))
+  rule <k> #enter(I, #fun(Ps, IsVA, _, B, CEnv, _), Args, Tails, E)
+        => #bindParams(Ps, Args)
            ~> #hookEv("call", nil) ~> #run(B) ~> #vals(.List) ~> #return
            ~> #returnTarget(Env, VA, NL, Ep) ...</k>
        <env> Env => CEnv </env>
@@ -105,11 +107,6 @@ module LUA-FUNCTION
   rule <k> #bindParams(ListItem(X:Name) Xs, Args) => #bind(X, #head(Args)) ~> #bindParams(Xs, #tail(Args)) ...</k>
   rule <k> #bindParams(.List, _) => .K ...</k>
 
-  rule <k> #argTable(false, _) => .K ...</k>
-  rule <k> #argTable(true, Ex)
-        => #newTable(#seqMap(Ex, 1) ("n" |-> Int2Float(size(Ex), 53, 11))) ~> #bindVal(String2Name("arg")) ...</k>
-  rule <k> V:Val ~> #bindVal(X) => #bind(X, V) ...</k>
-
   syntax List ::= #varargsOf(Bool, List) [function, total]
                 | #drop(Int, List) [function, total]
   rule #varargsOf(true, L) => L
@@ -117,10 +114,6 @@ module LUA-FUNCTION
   rule #drop(N, ListItem(_) L) => #drop(N -Int 1, L) requires N >Int 0
   rule #drop(_, L) => L [owise]
 
-  // {[1] = v1, [2] = v2, ...}, leaving out nils.
-  syntax Map ::= #seqMap(List, Int) [function, total]
-  rule #seqMap(ListItem(V:Val) L, I) => #rawset(#seqMap(L, I +Int 1), Int2Float(I, 53, 11), V)
-  rule #seqMap(_, _) => .Map [owise]
 
   // ======================================================= returning
 
@@ -186,8 +179,8 @@ module LUA-FUNCTION
   rule <k> #applyTail(F, L, _, _) => #apply(F, L) ...</k> requires notBool isClosureVal(F)
   // #enter without the call hook (it already ran for this tail call).
   syntax KItem ::= #enterNoHook(Int, FunInfo, List, Int, K)
-  rule <k> #enterNoHook(I, #fun(Ps, IsVA, NA, B, CEnv, _), Args, Tails, E)
-        => #bindParams(Ps, Args) ~> #argTable(NA, #drop(size(Ps), Args))
+  rule <k> #enterNoHook(I, #fun(Ps, IsVA, _, B, CEnv, _), Args, Tails, E)
+        => #bindParams(Ps, Args)
            ~> #run(B) ~> #vals(.List) ~> #return
            ~> #returnTarget(Env, VA, NL, Ep) ...</k>
        <env> Env => CEnv </env>
@@ -226,7 +219,7 @@ module LUA-FUNCTION
        <env> Env </env>
   rule <k> #vals(L) ~> #forInPrep(Xs, B)
         => #forIn(Xs, B, #head(L), #head(#tail(L)), #head(#tail(#tail(L)))) ...</k>
-  rule <k> #forIn(Xs, B, F, S, V) => #applyE(F, ListItem(S) ListItem(V), #forgen) ~> #mmMark ~> #forInStep(Xs, B, F, S) ...</k>
+  rule <k> #forIn(Xs, B, F, S, V) => #cCall(F, ListItem(S) ListItem(V), #forgen) ~> #forInStep(Xs, B, F, S) ...</k>
   rule <k> #vals(R) ~> #forInStep(_, _, _, _) => .K ...</k> requires #head(R) ==K nil
   rule <k> #vals(R) ~> #forInStep(Xs, B, F, S)
         => #vals(R) ~> #bindAll(Xs) ~> #run(B) ~> #restoreEnv(Env, NL, Ep) ~> #forIn(Xs, B, F, S, #head(R)) ...</k>

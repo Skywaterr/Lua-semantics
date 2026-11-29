@@ -99,7 +99,7 @@ module LUA-STDLIB
   rule <k> #print(ListItem(V:Val) L, First) => #index(G, "tostring") ~> #printOne(ListItem(V))
            ~> #printWrite(ListItem(First) L) ...</k>
        <threadEnv> G </threadEnv>
-  rule <k> F:Val ~> #printOne(Arg) => #apply(F, Arg) ~> #first ...</k>
+  rule <k> F:Val ~> #printOne(Arg) => #cCall(F, Arg, .K) ~> #first ...</k>
   rule <k> S:Val ~> #printWrite(ListItem(First:Bool) L)
         => #output(#if First #then "" #else "\t" #fi +String {#tostringCoerce(S)}:>String) ~> #print(L, false) ...</k>
     requires #tostringCoerce(S) =/=K nil
@@ -112,25 +112,21 @@ module LUA-STDLIB
   syntax KItem ::= #tostringTM(Val)
   rule <k> #applyB(builtin("tostring"), ListItem(V:Val) _) => #getTM(V, "__tostring") ~> #tostringTM(V) ...</k>
   rule <k> nil ~> #tostringTM(V) => #vals(ListItem(#tostr(V))) ...</k>
-  rule <k> H:Val ~> #tostringTM(V) => #apply(H, ListItem(V)) ~> #first ~> #toVals ...</k> requires H =/=K nil
+  rule <k> H:Val ~> #tostringTM(V) => #cCall(H, ListItem(V), .K) ~> #first ~> #toVals ...</k> requires H =/=K nil
   rule <k> #applyB(builtin("tonumber"), ListItem(V:Val)) => #vals(ListItem(#tonumber(V))) ...</k>
   rule <k> #applyB(builtin("tonumber"), ListItem(V:Val) ListItem(10.0)) => #vals(ListItem(#tonumber(V))) ...</k>
-  // tonumber(s, base): strtoul, so surrounding whitespace and a sign are
-  // allowed (a negative value wraps around as an unsigned long).
+  // tonumber(s, base): "In other bases, only unsigned integers are
+  // accepted" (manual §5.1), so no sign and no 0x prefix (lua's strtoul
+  // takes both); surrounding whitespace is allowed.
   rule <k> #applyB(builtin("tonumber"), ListItem(V:Val) ListItem(B:Float)) => #vals(ListItem(#tonumberBase(#trim(#str(V)), #truncInt(B)))) ...</k>
     requires B =/=Float 10.0 andBool 2 <=Int #truncInt(B) andBool #truncInt(B) <=Int 36 andBool #isStrArg(V)
   rule <k> #applyB(builtin("tonumber"), ListItem(_) ListItem(B:Float)) => #badArg(2, "base out of range") ...</k>
     requires notBool (2 <=Int #truncInt(B) andBool #truncInt(B) <=Int 36)
 
-  syntax Val ::= #tonumberBase(String, Int) [function, total] | #baseDigits(String, Int, Bool) [function, total]
-  rule #tonumberBase(S, B) => #baseDigits(substrString(S, 1, lengthString(S)), B, true) requires #startsWith(S, "-")
-  rule #tonumberBase(S, B) => #baseDigits(substrString(S, 1, lengthString(S)), B, false) requires #startsWith(S, "+")
-  rule #tonumberBase(S, B) => #baseDigits(S, B, false) [owise]
-  rule #baseDigits(S, 16, Neg) => #baseDigits(substrString(S, 2, lengthString(S)), 16, Neg)
-    requires (#startsWith(S, "0x") orBool #startsWith(S, "0X")) andBool lengthString(S) >Int 2
-  rule #baseDigits(S, B, Neg) => Int2Float(#if Neg #then 18446744073709551616 -Int #digitsValue(S, B, 0, 0) #else #digitsValue(S, B, 0, 0) #fi, 53, 11)
-    requires lengthString(S) >Int 0 andBool #allDigits(S, B, 0) [owise]
-  rule #baseDigits(_, _, _) => nil [owise]
+  syntax Val ::= #tonumberBase(String, Int) [function, total]
+  rule #tonumberBase(S, B) => Int2Float(#digitsValue(S, B, 0, 0), 53, 11)
+    requires lengthString(S) >Int 0 andBool #allDigits(S, B, 0)
+  rule #tonumberBase(_, _) => nil [owise]
   syntax Bool ::= #allDigits(String, Int, Int) [function, total]
   rule #allDigits(S, _, I) => true requires I >=Int lengthString(S)
   rule #allDigits(S, B, I) => #digitOf(#charAt(S, I)) <Int B andBool #allDigits(S, B, I +Int 1) [owise]
@@ -167,17 +163,19 @@ module LUA-STDLIB
 
   // -------------------------------------------------------------- select
   // select('#', ...) counts; select(n, ...) returns the arguments from the
-  // n-th on, counting from the end if n < 0 (lbaselib.c luaB_select).
+  // n-th on, counting from the end if n < 0 (lbaselib.c luaB_select). The
+  // index must be a number or the string "#" (manual §5.1; lua accepts any
+  // string that starts with '#').
   syntax KItem ::= #select(Val, List)
-  rule <k> #applyB(builtin("select"), ListItem(S:String) Rest) => #vals(ListItem(Int2Float(size(Rest), 53, 11))) ...</k>
-    requires #startsWith(S, "#")
+  rule <k> #applyB(builtin("select"), ListItem("#") Rest) => #vals(ListItem(Int2Float(size(Rest), 53, 11))) ...</k>
   rule <k> #applyB(builtin("select"), ListItem(N:Val) Rest) => #select(#tonumber(N), Rest) ...</k>
-    requires notBool (isString(N) andBool #startsWith({N}:>String, "#"))
+    requires N =/=K "#"
   rule <k> #applyB(builtin("select"), .List) => #badArg(1, "number expected, got no value") ...</k>
   rule <k> #select(F:Float, Rest) => #vals(#drop(#selectIndex(#truncInt(F), size(Rest) +Int 1) -Int 1, Rest)) ...</k>
     requires #selectIndex(#truncInt(F), size(Rest) +Int 1) >=Int 1
   rule <k> #select(_:Float, _) => #badArg(1, "index out of range") ...</k> [owise]
-  rule <k> #select(nil, _) => #badArg(1, "number expected") ...</k>
+  rule <k> #applyB(builtin("select"), ListItem(N:Val) _) => #badArg(1, "number expected, got " +String #type(N)) ...</k>
+    requires N =/=K "#" andBool #tonumber(N) ==K nil [priority(40)]
 
   syntax Int ::= #selectIndex(Int, Int) [function, total]
   rule #selectIndex(I, N) => N +Int I requires I <Int 0
@@ -291,11 +289,11 @@ module LUA-STDLIB
   // pcall(f, ...) / xpcall(f, handler): run f with a #catch behind it.
   // (xpcall's handler runs after the stack has unwound, so a traceback it
   // takes is not the one lua would show.)
-  rule <k> #applyB(builtin("pcall"), ListItem(F:Val) Args) => #apply(F, Args) ~> #catch(Env, VA, St, nil) ...</k>
-       <env> Env </env> <varargs> VA </varargs> <callStack> St </callStack>
+  rule <k> #applyB(builtin("pcall"), ListItem(F:Val) Args) => #cCall(F, Args, .K) ~> #catch(Env, VA, St, nil, NC) ...</k>
+       <env> Env </env> <varargs> VA </varargs> <callStack> St </callStack> <nCcalls> NC </nCcalls>
   rule <k> #applyB(builtin("pcall"), .List) => #badArg(1, "value expected") ...</k>
-  rule <k> #applyB(builtin("xpcall"), ListItem(F:Val) ListItem(H:Val) _) => #apply(F, .List) ~> #catch(Env, VA, St, H) ...</k>
-       <env> Env </env> <varargs> VA </varargs> <callStack> St </callStack>
+  rule <k> #applyB(builtin("xpcall"), ListItem(F:Val) ListItem(H:Val) _) => #cCall(F, .List, .K) ~> #catch(Env, VA, St, H, NC) ...</k>
+       <env> Env </env> <varargs> VA </varargs> <callStack> St </callStack> <nCcalls> NC </nCcalls>
   rule <k> #applyB(builtin("xpcall"), Args) => #badArg(2, "value expected") ...</k>
     requires size(Args) <Int 2
 

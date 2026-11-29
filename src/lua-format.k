@@ -90,7 +90,12 @@ module LUA-FORMAT
   rule #fmtOne("q", _, V, true, _) => #fok(#quoted({#tostringCoerce(V)}:>String))
     requires #tostringCoerce(V) =/=K nil
   rule #fmtOne("s", Sp, V, true, _) => #fok(#fmtStr(Sp, {#tostringCoerce(V)}:>String))
-    requires #tostringCoerce(V) =/=K nil
+    requires #tostringCoerce(V) =/=K nil andBool notBool #hasZero({#tostringCoerce(V)}:>String)
+  // "This function does not accept string values containing embedded
+  // zeros, except as arguments to the q option" (manual §5.4); lua's
+  // sprintf would cut the string at the zero.
+  rule #fmtOne("s", _, V, true, N) => #fbad(N, "string contains zeros")
+    requires #tostringCoerce(V) =/=K nil andBool #hasZero({#tostringCoerce(V)}:>String)
   rule #fmtOne(C, Sp, V, true, _) => #fok(#fmtNum(C, Sp, {#tonumber(V)}:>Float))
     requires findString("cdiouxXeEfgG", C, 0) >=Int 0 andBool lengthString(C) ==Int 1
      andBool isFloat(#tonumber(V))
@@ -114,6 +119,9 @@ module LUA-FORMAT
   rule #fmtStr(#spec(Fl, W, P), S) => #pad(#spec(Fl, W, P), "", substrString(S, 0, P), false)
     requires P >=Int 0 andBool P <Int lengthString(S)
   rule #fmtStr(Sp, S) => #pad(Sp, "", S, false) [owise]
+
+  syntax Bool ::= #hasZero(String) [function, total]
+  rule #hasZero(S) => findString(S, chrChar(0), 0) >=Int 0
 
   syntax String ::= #quoted(String) [function, total]
                   | #quoteFrom(String, Int, String) [function, total]

@@ -65,9 +65,8 @@ local function withFixed(a, b, ...) return a, b, select('#', ...) end
 print(withFixed(1))
 print(withFixed(1, 2, 3, 4))
 
--- the 5.0-style `arg` table of vararg functions
-local function oldStyle(...) return arg.n, arg[1], arg[2], unpack(arg) end
-print(oldStyle("p", "q"))
+-- `arg` is the global table of script arguments (a vararg function has no
+-- local `arg`: see tests/spec/)
 print(unpack(arg or _G, 1, 0))
 
 -- methods with `:` and `self`

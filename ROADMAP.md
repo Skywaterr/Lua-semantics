@@ -34,6 +34,28 @@ Goal: a K definition that runs every deterministic program in `tests/` and match
 - **Non-local control flow:** `return` and `break` pop to markers in `<k>` or `<stack>`. `error` unwinds to the nearest `pcall` marker.
 - **Source positions:** `debug.getinfo().currentline` and `short_src` are needed by `trace-globals`/`trace-calls` and by error messages. Use K's `[locations]` attribute on the statement and expression sorts so terms carry `#location(..., File, Line, ...)`. A rule records the current line as it executes. Not added in M1, to keep the AST plain while M2–M6 are written; add it in M7, where error messages first need lines. `short_src` comes from `<args>` (the script name), not from the location's file, which is `klua`'s recoded temporary copy.
 
+## Spec vs implementation
+
+The reference outputs come from the PUC-Rio `lua` 5.1.5 binary, so most of the semantics models that implementation. The policy (decided 2026-11-28):
+- **Where the manual specifies a behaviour, follow the manual, even where `lua` does something else.** These cases can't be checked against `make generate` output. They're tested in `tests/spec/*.lua` against hand-written `tests/spec/*.expected` files (`make spec`, which `make test` runs). Each case cites the manual section it follows.
+- **Where the manual is silent or explicitly leaves a behaviour open, match `lua`.** Examples: `pairs` order, `#t` with holes, sort stability, `math.random`'s sequence, number formatting (`%.14g`, `inf`, `-nan`), error-message wording and positions, stack limits, the traceback format, `os.date`'s formats beyond `strftime`, the order in which multiple assignment stores its values.
+- **Library functions `lua` has but the manual doesn't list** (`math.mod`, `table.getn/setn/foreach/foreachi`, `string.gfind`, `gcinfo`, the `%f` pattern) are extensions, not contradictions, and stay. The original tests `sieve` and `echo` use some of them.
+
+Where the semantics follows the manual over `lua` (all in `tests/spec/manual.lua`):
+
+| Behaviour | Manual | `lua` 5.1.5 does | The semantics does |
+|---|---|---|---|
+| Hex floats, in source (`0x1p4`) and strings (`tonumber("0x1.8p1")`) | §2.1: only integer hex constants | accepts them (C `strtod`) | `malformed number` / `nil` |
+| `tonumber("inf")`, `"nan"`, `"infinity"` | §5.1: decimal part and exponent only | `inf`, `nan` | `nil` (`"1e400"` is still `inf`) |
+| `tonumber(s, base)` with a sign or `0x` | §5.1: "only unsigned integers are accepted" | accepts both (C `strtoul`; negatives wrap) | `nil` |
+| Local `arg` table in vararg functions | §2.5.9 has only `...`; §7.1: replaced | builds one (`LUA_COMPAT_VARARG`) | none; `arg` is the global (§6) |
+| `string.format` with embedded zeros (not `%q`) | §5.4: "does not accept" them | cuts `%s` at the zero | `bad argument (string contains zeros)` |
+| Patterns with embedded zeros | §5.4.1: "cannot contain embedded zeros. Use %z" | stops at the zero | `bad argument (pattern contains zeros)`; a plain `find` may contain zeros |
+| `select("#x", ...)` | §5.1: a number or the string `"#"` | any string starting with `#` | `bad argument (number expected, got string)` |
+| `coroutine.wrap` errors | §5.2: "propagates the error to the caller" | adds the caller's position to a string error | re-raises the error unchanged |
+
+The error wording in the last column is this semantics' own. The manual says these inputs aren't accepted, but not what the error says. The wording follows `luaL_argerror`'s style (and Lua 5.2's for embedded zeros).
+
 ## Milestones
 
 ### M0 — Build and test harness
@@ -96,7 +118,7 @@ Function definitions, calls, upvalues (shared Locs), recursion, method sugar `:`
 - **Calls** (`lua-function.k`): `#apply(closure(I), Args)` switches to the closure's env, binds parameters to new locations, sets `<varargs>` and `<fenv>`, and runs `#run(Body) ~> #vals(.List) ~> #return ~> #returnTarget(caller env, varargs, fenv, nextLoc, epoch)`. `#return` drops `<k>` up to the target, and leaving a frame frees its locations when the epoch hasn't moved (`#popFrame`), so non-closure recursion uses bounded memory.
 - **Tail calls:** `return f(x)`, unparenthesized, evaluates `f` and its arguments, pops the current frame, then applies `f` (`#tailMark`/`#tailApply`). M9's `debug.getinfo` levels and the `"tail return"` hook event have to account for these missing frames.
 - **Main chunk** is a vararg closure with no `arg` local. Its `...` is empty for now; M4 should pass the script arguments (and set the global `arg`).
-- **`arg` approximation:** every vararg function gets the 5.0-style local `arg` table (`{n = #extras, ...}`). Real 5.1 gives it only when the body never uses `...`, and otherwise the local is `nil`. Detecting `...` would need an AST walk; see M10 if it matters.
+- **`arg` approximation:** every vararg function gets the 5.0-style local `arg` table (`{n = #extras, ...}`). Real 5.1 gives it only when the body never uses `...`, and otherwise the local is `nil`. Detecting `...` would need an AST walk; see M10 if it matters. *(Superseded: vararg functions now have no local `arg` at all, as the manual specifies; see "Spec vs implementation".)*
 - **Generic `for`** is done here rather than in M4, because it only needs calls. M4 adds `next`/`pairs`/`ipairs`.
 - **Grammar:** `...` has its own sort `Vararg` (match it as `_:Vararg`), because a bare `...` in a rule means K's cell frame. `FunctionCall` is *not* a subsort of `Exp` (it's the union of `NCall` and `PCall`), so rules use `#isCall(E)` where an `Exp` must be a call.
 - **Rule-writing lesson:** two `[owise]` rules that can apply to the same term run in either order. The generic `attempt to call` rule therefore checks `#type(F) =/=String "function"`, and library functions must not use `[owise]` on `#apply` (they may on their own helper items).
@@ -161,7 +183,7 @@ Multiple `<thread>` cells. Implement `coroutine.create/resume/yield/status/wrap/
 **Status: done.** `make test` passes 17/19; only the two `debug` tests (M9) are left. `fibfor` and `sieve` pass (`sieve` keeps about 170 coroutines alive and runs in 1.4 s). The new `tests/feature-coroutines.lua` matches real Lua line for line. It covers values in both directions, every status transition (including `normal`), `running`, `wrap` generators and recursive generators, a producer/filter/consumer chain, suspended coroutines' locals surviving the main thread's blocks and loops, errors inside coroutines, dead coroutines, `wrap` re-raising string and table errors, and the 5.1 error for yields across `pcall`, metamethods, library callbacks and the main thread. What M8 decided, for later milestones:
 - **One `<k>`.** K's multiplicity cells would make every rewrite search all live threads (about 170 in `sieve`). Instead the running thread's state is the normal top-level cells, and `<coroutines>` holds `Id |-> #co(status, saved continuation, env, varargs, call stack)`. `resume` puts the coroutine's continuation on top of `<k>`, followed by `#coBoundary(id, resumer, env, varargs, stack)`, and switches the cells. `yield` moves the items above the boundary one by one into the saved continuation (O(continuation length) per switch) and restores the resumer. A coroutine that returns (`#coFinish`) or throws reaches its boundary and becomes dead. Errors stop at boundaries (`isCatchItem`).
 - **C boundaries:** 5.1 can't yield across a C call (`nCcalls > baseCcalls`). While collecting, a yield fails with `attempt to yield across metamethod/C-call boundary` if it meets a `#catch` (pcall), a `#popC` other than its own (a library function such as `table.sort` calling back), or `#mmMark`. `#mmMark` is now placed after metamethod calls (`__index`/`__newindex` functions, arithmetic, `__concat`, `__eq`/`__lt`/`__le`) and generic-for iterator calls, the calls 5.1 makes with `luaD_call`. In the main thread there's no boundary at all, which gives the same message, as in `lua`.
-- **`wrap`** functions are `coWrap(Id)` values (library functions with a frame). Their errors are re-raised: a string with `luaL_where(1)` (the caller's position, if it is a Lua function), anything else as is.
+- **`wrap`** functions are `coWrap(Id)` values (library functions with a frame). Their errors are re-raised: a string with `luaL_where(1)` (the caller's position, if it is a Lua function), anything else as is. *(Superseded: errors are now re-raised unchanged, as the manual specifies; see "Spec vs implementation".)*
 - **Store safety:** every switch bumps `<epoch>`, so no block or frame that was open across a switch frees locations, and a suspended coroutine's locals stay intact. Freeing still happens in stretches without switches.
 - New value sort `Thread ::= thread(Int)` (type `"thread"`, key rank after functions). The coroutine library is table 7.
 
@@ -198,6 +220,14 @@ Add focused tests (`tests/feature-*.lua`) for the parts the 15 programs never to
 - every pattern feature
 - string comparison (byte order)
 - integer-valued float keys
+
+**Status: done.** `make test` passes **27/27** (about 4 minutes, almost all of it `life`). Most of this list was already covered by the `feature-*` tests of M2–M9 and by `coercion`, `for`, `modulo` and `repeat` (added in commit `7f07e1b`). M10 probed what nothing covered yet and fixed every difference from `lua`; the result is `tests/feature-edge.lua`, which matches `lua` line for line. It covers number limits (overflow, underflow, `-0`, NaN comparisons, 2^53 and 2^63, hex-float strings), string byte order with high bytes and embedded zeros, evaluation order of assignments, operands and constructors, scoping corners (shadowing, fresh `while` locals), odd table keys, indexing numbers, and the stack limits. Fixes:
+- **Stack limits.** A call fails with `stack overflow` (at the caller's line) when it would make the 16,385th CallInfo (`luaD_growCI`, `LUAI_MAXCALLS`; the bottom CallInfo isn't on `<callStack>`, hence `size < 16383`). Calls made through C (`#cCall`: metamethods, `pcall`/`xpcall`, library callbacks, `tostring`'s `__tostring`, `print`'s `tostring`, generic-for iterators, hooks) count in `<nCcalls>`, which starts at 2 for the main chunk (`lua_cpcall` + `lua_pcall`) and at 1 in a coroutine; the 200th fails with `C stack overflow` (`LUAI_MAXCCALLS`). The depths at which both trip match `lua` exactly. `#cRet` (after a `#cCall`) replaces M8's `#mmMark` as the C boundary yields cannot cross. `#catch` and `#coBoundary` save `<nCcalls>`, and a catch/boundary restores it.
+- **Numerals** lex as `llex.c` `read_numeral` does: digits and dots, an optional `e`/`E` with its sign, then any letters, digits and underscores. So `0x1p4` is one numeral token, and a malformed one (`1..2`, `0x1P-1`) is an error when it is *evaluated* (lua refuses to load the chunk at all). *(Since the manual-first change `0x1p4` is malformed too: §2.1 has no hex floats.)*
+- **Hex floats** in string conversion (`tonumber("0x1.8p1")`, glibc `strtod`). *(Superseded: the manual has no hex floats, so this is `nil` now.)*
+- **`%s`** in `string.format` stops at an embedded zero (C `sprintf`), except for strings of 100 bytes or more without a precision, which 5.1 copies whole. *(Superseded: the manual says `string.format` does not accept such strings, so it is an argument error now.)*
+- **`table.concat`'s** error message is the one this `lua` binary prints: `invalid value (table) at index 2 in table for 'concat'`.
+- **`#charAt`** returns `""` outside the string: K's `substrString` aborts the interpreter on an out-of-range slice, which looked like a hang.
 
 ### M11 — Verify the set-aside tests
 Pick a strategy for `env`, `fib` and `echo` once the rest is green. Candidate options, to be decided then:

@@ -1,5 +1,6 @@
 -- M9 feature test: the debug library and the rest of the standard library.
 -- (nups is left out: upvalue counts are not modelled.)
+-- (Cases where the semantics follows the manual rather than lua are in tests/spec/.)
 
 local function show(t)
   if not t then print("nil") return end
@@ -72,7 +73,7 @@ print(math.log10(1000), math.log10(2), math.frexp(8), math.frexp(-3), math.frexp
 print(math.sinh(1), math.cosh(1), math.tanh(1), math.sinh(0), math.tanh(100))
 
 -- base
-print(tonumber("ff", 16), tonumber("z", 36), tonumber("777", 8), tonumber("12", 2), tonumber(" 10 ", 16), tonumber("8", 8), tonumber("0x1f", 16), tonumber("", 16))
+print(tonumber("ff", 16), tonumber("z", 36), tonumber("777", 8), tonumber("12", 2), tonumber(" 10 ", 16), tonumber("8", 8), tonumber("", 16))
 print(collectgarbage("count") > 0, collectgarbage(), collectgarbage("step"), collectgarbage("setpause", 100), gcinfo() > 0)
 print(pcall(tonumber, "1", 99), pcall(collectgarbage, "bogus"))
 

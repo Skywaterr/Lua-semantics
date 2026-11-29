@@ -198,7 +198,10 @@ module LUA-SYNTAX
 
   syntax Name    ::= r"[A-Za-z_][A-Za-z0-9_]*" [token]
 
-  syntax Numeral ::= r"(0[xX][0-9a-fA-F]+)|(([0-9]+(\\.[0-9]*)?|\\.[0-9]+)([eE][+\\-]?[0-9]+)?)" [token]
+  // As llex.c read_numeral: digits and dots, an optional exponent mark
+  // with its sign, then letters, digits and underscores (so 0xff and 0x1p4
+  // lex as one numeral). A malformed one is an error when evaluated.
+  syntax Numeral ::= r"([0-9]|\\.[0-9])[0-9.]*([eE][+\\-]?)?[A-Za-z0-9_]*" [token]
 
   // Short strings with any escape (decoded in the semantics), then long
   // strings [[...]], [=[...]=] ... [====[...]====]. Flex has no

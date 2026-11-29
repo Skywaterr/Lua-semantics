@@ -75,8 +75,11 @@ module LUA-VALUES
   rule #isCall(_) => false [owise]
 
   // ----------------------------------------------------------- strings
+  // The character at I, or "" outside the string (substrString aborts on
+  // an out-of-range slice).
   syntax String ::= #charAt(String, Int) [function, total]
-  rule #charAt(S, I) => substrString(S, I, I +Int 1)
+  rule #charAt(S, I) => substrString(S, I, I +Int 1) requires I >=Int 0 andBool I <Int lengthString(S)
+  rule #charAt(_, _) => "" [owise]
 
   syntax Bool ::= #isDigitAt(String, Int) [function, total]
   rule #isDigitAt(S, I) => I >=Int 0 andBool I <Int lengthString(S)

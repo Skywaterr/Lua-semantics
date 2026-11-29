@@ -17,7 +17,13 @@ module LUA-EVAL
 
   // ======================================================= expressions
 
-  rule <k> N:Numeral => #numeral(N) ...</k>
+  // A numeral is converted as luaO_str2d does; lua rejects a malformed one
+  // when it loads the chunk, here it is an error when evaluated.
+  rule <k> N:Numeral => #numVal(#str2num(Numeral2String(N)), N) ...</k>
+  syntax KItem ::= #numVal(Val, Numeral)
+  rule <k> #numVal(F:Float, _) => F ...</k>
+  rule <k> #numVal(V, N) => #rtError("malformed number near '" +String Numeral2String(N) +String "'") ...</k>
+    requires notBool isFloat(V)
   rule <k> S:LString => #decodeLString(LString2String(S)) ...</k>
 
   // Variables: a local if one is in scope, else a field of the environment.
@@ -139,9 +145,9 @@ module LUA-EVAL
   syntax KItem ::= #binTM(String, Val, Val, K) | #binTM2(String, Val, Val, K) | #binTMCall(Val, Val, K)
   rule <k> #binTM(E, A, B, Err) => #getTM(A, E) ~> #binTM2(E, A, B, Err) ...</k>
   rule <k> nil ~> #binTM2(E, A, B, Err) => #getTM(B, E) ~> #binTMCall(A, B, Err) ...</k>
-  rule <k> H:Val ~> #binTM2(_, A, B, _) => #apply(H, ListItem(A) ListItem(B)) ~> #mmMark ~> #first ...</k> requires H =/=K nil
+  rule <k> H:Val ~> #binTM2(_, A, B, _) => #cCall(H, ListItem(A) ListItem(B), .K) ~> #first ...</k> requires H =/=K nil
   rule <k> nil ~> #binTMCall(_, _, Err) => Err ...</k>
-  rule <k> H:Val ~> #binTMCall(A, B, _) => #apply(H, ListItem(A) ListItem(B)) ~> #mmMark ~> #first ...</k> requires H =/=K nil
+  rule <k> H:Val ~> #binTMCall(A, B, _) => #cCall(H, ListItem(A) ListItem(B), .K) ~> #first ...</k> requires H =/=K nil
 
   syntax Float ::= #arithF(String, Float, Float) [function, total]
   rule #arithF("+", X, Y) => X +Float Y
@@ -177,7 +183,7 @@ module LUA-EVAL
   rule <k> H2:Val ~> #eq4(H, A, B) => #callBool(H, A, B) ...</k> requires H2 =/=K nil andBool #rawEq(H, H2)
   rule <k> H2:Val ~> #eq4(H, _, _) => false ...</k> requires H2 ==K nil orBool notBool #rawEq(H, H2)
   // A metamethod's first result, as a boolean.
-  rule <k> #callBool(H, A, B) => #apply(H, ListItem(A) ListItem(B)) ~> #mmMark ~> #first ~> #not ~> #not ...</k>
+  rule <k> #callBool(H, A, B) => #cCall(H, ListItem(A) ListItem(B), .K) ~> #first ~> #not ~> #not ...</k>
   rule <k> #bin("<",  A:Float, B:Float, _, _)   => A <Float B ...</k>
   rule <k> #bin("<",  A:String, B:String, _, _) => A <String B ...</k>
   rule <k> #bin("<=", A:Float, B:Float, _, _)   => A <=Float B ...</k>
@@ -270,7 +276,12 @@ module LUA-EVAL
   // value as an extra first argument (tryfuncTM). (Not [owise]: library
   // rules use owise among themselves.)
   syntax KItem ::= #callTM(Val, List, K) | #pushC(Val, K) | "#popC"
-  rule <k> #applyE(F, Args, E) => #pushC(F, E) ~> #applyB(F, Args) ~> #popC ...</k> requires #isLibFn(F)
+  rule <k> #applyE(F, Args, E) => #pushC(F, E) ~> #applyB(F, Args) ~> #popC ...</k> <callStack> S </callStack>
+    requires #isLibFn(F) andBool size(S) <Int 16383
+  // luaD_growCI: past 16384 CallInfos (counting the bottom one, which is
+  // not on <callStack>), "stack overflow" at the caller.
+  rule <k> #applyE(F, _, _) => #rtError("stack overflow") ...</k> <callStack> S </callStack>
+    requires #type(F) ==String "function" andBool size(S) >=Int 16383
   // Call and return hooks fire inside the library function's frame.
   rule <k> #pushC(F, E) => .K ...</k> <callStack> S => ListItem(#frame(F, 0, -1, E)) S </callStack>
        <hook> #noHook </hook> [priority(40)]

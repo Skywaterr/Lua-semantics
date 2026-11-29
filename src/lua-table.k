@@ -210,7 +210,7 @@ module LUA-TABLE
   rule #tconcat(M, I, J, Sep, Acc) => #tconcat(M, I +Int 1, J, Sep,
                 Acc +String {#tostringCoerce(#rawget(M, #ik(I)))}:>String +String #if I <Int J #then Sep #else "" #fi)
     requires I <=Int J andBool #tostringCoerce(#rawget(M, #ik(I))) =/=K nil
-  rule #tconcat(_, I, J, _, _) => #error("invalid value (at index " +String Int2String(I) +String ") in table for 'concat'")
+  rule #tconcat(M, I, J, _, _) => #error("invalid value (" +String #type(#rawget(M, #ik(I))) +String ") at index " +String Int2String(I) +String " in table for 'concat'")
     requires I <=Int J [owise]
   rule #tconcat(_, I, J, _, Acc) => Acc requires I >Int J
 
@@ -231,7 +231,7 @@ module LUA-TABLE
         => #foreach(T, F, #nextKey(keys_list(M), nil, nil)) ...</k>
        <tables> ... T |-> #tbl(M, _, _) ... </tables>
   rule <k> #foreach(_, _, nil) => #vals(.List) ...</k>
-  rule <k> #foreach(T, F, K) => #apply(F, ListItem(K) ListItem(#rawget(M, K))) ~> #foreachRes(#foreachNext(T, F, K)) ...</k>
+  rule <k> #foreach(T, F, K) => #cCall(F, ListItem(K) ListItem(#rawget(M, K)), .K) ~> #foreachRes(#foreachNext(T, F, K)) ...</k>
        <tables> ... T |-> #tbl(M, _, _) ... </tables>
     requires K =/=K nil
   syntax KItem ::= #foreachNext(Int, Val, Val)
@@ -242,7 +242,7 @@ module LUA-TABLE
         => #foreachi(T, F, 1, #border(M, A)) ...</k>
        <tables> ... T |-> #tbl(M, A, _) ... </tables>
   rule <k> #foreachi(_, _, I, N) => #vals(.List) ...</k> requires I >Int N
-  rule <k> #foreachi(T, F, I, N) => #apply(F, ListItem(#ik(I)) ListItem(#rawget(M, #ik(I)))) ~> #foreachRes(#foreachi(T, F, I +Int 1, N)) ...</k>
+  rule <k> #foreachi(T, F, I, N) => #cCall(F, ListItem(#ik(I)) ListItem(#rawget(M, #ik(I))), .K) ~> #foreachRes(#foreachi(T, F, I +Int 1, N)) ...</k>
        <tables> ... T |-> #tbl(M, _, _) ... </tables>
     requires I <=Int N
   rule <k> #vals(R) ~> #foreachRes(_) => #vals(ListItem(#head(R))) ...</k> requires #head(R) =/=K nil
@@ -270,7 +270,7 @@ module LUA-TABLE
   rule <k> #ifLess(T, I, J, C, K1, K2) => #lessV(#rawget(M, #ik(I)), #rawget(M, #ik(J)), C) ~> #branchK(K1, K2) ...</k>
        <tables> ... T |-> #tbl(M, _, _) ... </tables>
   rule <k> #lessV(A, B, nil) => #bin("<", A, B, .K, .K) ...</k>
-  rule <k> #lessV(A, B, F) => #apply(F, ListItem(A) ListItem(B)) ~> #first ...</k> requires F =/=K nil
+  rule <k> #lessV(A, B, F) => #cCall(F, ListItem(A) ListItem(B), .K) ~> #first ...</k> requires F =/=K nil
   rule <k> V:Val ~> #branchK(K1, _) => K1 ...</k> requires #truthy(V)
   rule <k> V:Val ~> #branchK(_, K2) => K2 ...</k> requires notBool #truthy(V)
 

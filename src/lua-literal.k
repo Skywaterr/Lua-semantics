@@ -5,10 +5,6 @@ requires "lua-number.k"
 module LUA-LITERAL
   imports LUA-NUMBER
 
-  // Numerals are valid luaO_str2d input by construction.
-  syntax Float ::= #numeral(Numeral) [function]
-  rule #numeral(N) => {#str2num(Numeral2String(N))}:>Float
-
   syntax String ::= #decodeLString(String) [function]
   // Short strings: drop the quotes, process escapes.
   rule #decodeLString(S) => #unescape(substrString(S, 1, lengthString(S) -Int 1), "")

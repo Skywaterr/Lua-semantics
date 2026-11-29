@@ -111,8 +111,12 @@ module LUA-NUMBER
   rule #pad2(N) => Int2String(N) [owise]
 
   // ------------------------------------------------------------ str2num
-  // Lua 5.1 luaO_str2d: strtod, or hex via strtoul; surrounding whitespace
-  // allowed; anything else left over makes it fail (nil).
+  // A string converts to a number if it is a numeral as the manual defines
+  // them (§2.1: an optional decimal part and an optional decimal exponent,
+  // or an integer hexadecimal constant), optionally signed, with
+  // surrounding whitespace allowed; otherwise the result is nil. This
+  // follows the manual where lua's luaO_str2d (C strtod) is more generous:
+  // lua also accepts hex floats ("0x1p4") and the words inf and nan.
   syntax Val ::= #str2num(String)    [function, total]
                | #s2n(String)        [function, total]
                | #s2nU(String)       [function, total]
@@ -130,9 +134,6 @@ module LUA-NUMBER
   rule #s2nU(S) => Int2Float(String2Base(substrString(S, 2, lengthString(S)), 16), 53, 11)
     requires (#startsWith(S, "0x") orBool #startsWith(S, "0X"))
      andBool lengthString(S) >Int 2 andBool #allHex(S, 2)
-  rule #s2nU(S) => Infinity
-    requires #lower(S) ==String "inf" orBool #lower(S) ==String "infinity"
-  rule #s2nU(S) => NaN requires #lower(S) ==String "nan"
   // K does not clamp a parsed float to the double range; roundFloat does.
   rule #s2nU(S) => roundFloat(String2Float(S), 53, 11) requires #isDecimal(S)
   rule #s2nU(_) => nil [owise]

@@ -102,7 +102,9 @@ module LUA-STRING
 
   // ============================================================ format
   rule <k> #applyB(builtin("string.format"), ListItem(F:Val) Args) => #fmtResult(#format(#str(F), 0, Args, 2, "")) ...</k>
-    requires #isStrArg(F)
+    requires #isStrArg(F) andBool notBool #hasZero(#str(F))
+  rule <k> #applyB(builtin("string.format"), ListItem(F:Val) _) => #badArg(1, "string contains zeros") ...</k>
+    requires #isStrArg(F) andBool #hasZero(#str(F))
   syntax KItem ::= #fmtResult(FmtRes)
   rule <k> #fmtResult(#fok(S)) => #vals(ListItem(S)) ...</k>
   rule <k> #fmtResult(#ferr(M)) => #error(M) ...</k>
@@ -119,6 +121,15 @@ module LUA-STRING
          #find(#str(S), #str(P), #clampInit(#posrelat(#optInt(#head(Rest), 1), lengthString(#str(S))) -Int 1, lengthString(#str(S))),
                N ==String "string.find", N ==String "string.find" andBool #truthy(#head(#tail(Rest)))) ...</k>
     requires (N ==String "string.find" orBool N ==String "string.match") andBool #isStrArg(S) andBool #isStrArg(P)
+     andBool notBool (#hasZero(#str(P)) andBool notBool (N ==String "string.find" andBool #truthy(#head(#tail(Rest)))))
+  // "A pattern cannot contain embedded zeros. Use %z instead." (manual
+  // §5.4.1; lua's matcher would stop at the zero.) A plain find takes no
+  // pattern, so its search string may contain zeros.
+  rule <k> #applyB(builtin(N), ListItem(S:Val) ListItem(P:Val) Rest) => #badArg(2, "pattern contains zeros") ...</k>
+    requires (N ==String "string.find" orBool N ==String "string.match" orBool N ==String "string.gmatch" orBool N ==String "string.gsub")
+     andBool #isStrArg(S) andBool #isStrArg(P) andBool #hasZero(#str(P))
+     andBool notBool (N ==String "string.find" andBool #truthy(#head(#tail(Rest))))
+    [priority(40)]
   rule <k> #applyB(builtin(N), ListItem(S:Val) Rest) => #argError(2, #shortName(N), "string", #head(Rest)) ...</k>
     requires (N ==String "string.find" orBool N ==String "string.match" orBool N ==String "string.gmatch" orBool N ==String "string.gsub")
      andBool #isStrArg(S) andBool notBool #isStrArg(#head(Rest))
@@ -212,7 +223,7 @@ module LUA-STRING
   syntax KItem ::= #gsubValue(Val, String, Int, Int, List)
   rule <k> #gsubValue(R, S, Src, E, Cs) => #addS(#str(R), 0, S, Src, E, Cs, "") ...</k> requires #isStrArg(R)
   rule <k> #gsubValue(T:TRef, S, Src, E, Cs) => #index(T, #head(#capVals(S, Cs, Src, E, true))) ...</k>
-  rule <k> #gsubValue(F, S, Src, E, Cs) => #apply(F, #capVals(S, Cs, Src, E, true)) ~> #first ...</k>
+  rule <k> #gsubValue(F, S, Src, E, Cs) => #cCall(F, #capVals(S, Cs, Src, E, true), .K) ~> #first ...</k>
     requires #type(F) ==String "function"
 
   rule <k> V:Val ~> #gsubAdd(E, S, P, A, R, Max, Src, N, Acc)

@@ -46,7 +46,13 @@ K_OUTS := $(patsubst tests/%.lua,$(K_OUT)/%.out,$(K_SRCS))
 # Grammar-only test programs, parsed by `make parse` but never run.
 SYNTAX_SRCS := $(wildcard tests/syntax/*.lua)
 
-.PHONY: kompile parse run-k test clean-k
+# Behaviours where the semantics follows the Lua 5.1 manual rather than the
+# lua binary (see ROADMAP.md, "Spec vs implementation"). Their expected
+# output, tests/spec/NAME.expected, is written by hand: `make generate`
+# would record lua's (different) output.
+SPEC_SRCS := $(wildcard tests/spec/*.lua)
+
+.PHONY: kompile parse run-k spec test clean-k
 
 # Compile the semantics. Rebuilds only when a .k file changes. The Bison
 # parser (parser_PGM) is much faster than kast and records statement lines.
@@ -59,7 +65,7 @@ $(KOMPILED)/timestamp: $(wildcard src/*.k)
 # tests/syntax/*.lua file. Fails if any of them does not parse.
 parse: kompile
 	@fail=0; \
-	for f in $(SRCS) $(SYNTAX_SRCS); do \
+	for f in $(SRCS) $(SYNTAX_SRCS) $(SPEC_SRCS); do \
 		if scripts/klua --parse "$$f"; then echo "parse ok    $$f"; \
 		else echo "parse FAIL  $$f"; fail=1; fi; \
 	done; \
@@ -75,9 +81,18 @@ $(K_OUT)/%.out: tests/%.lua $(KOMPILED)/timestamp | $(K_OUT) $(K_LOGS)
 	@scripts/klua "$<" > "$@" 2> "$(K_LOGS)/$*.err" \
 		|| echo "run failed: $< (see $(K_LOGS)/$*.err)"
 
-# Run the semantics on the tests and compare against reference-output.
+# Compare each spec test's output with its hand-written expectation.
+spec: kompile
+	@fail=0; \
+	$(foreach f,$(SPEC_SRCS),if scripts/klua $(f) 2> /dev/null | diff $(f:.lua=.expected) - > /dev/null; \
+		then echo "spec ok    $(f)"; else echo "spec FAIL  $(f) (diff against $(f:.lua=.expected))"; fail=1; fi;) \
+	exit $$fail
+
+# Run the semantics on the tests and compare against reference-output,
+# then run the spec tests.
 test: run-k
 	@$(MAKE) --no-print-directory compare DIR1=$(K_OUT) DIR2=reference-output
+	@$(MAKE) --no-print-directory spec
 
 $(K_OUT) $(K_LOGS):
 	mkdir -p $@

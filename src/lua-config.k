@@ -35,6 +35,10 @@ module LUA-CONFIG
   // <fdefs>   closure Id |-> #fdef(linedefined, lastlinedefined)
   // <hook>    the debug hook (debug.sethook); <inHook> while it runs, so
   //           that hooks do not fire inside it
+  // <nCcalls> nested calls made through C (metamethods, pcall, library
+  //           callbacks, iterators: luaD_call in 5.1), at most 200; the
+  //           main chunk runs at 2 (lua_cpcall, then lua_pcall), a
+  //           coroutine body at 1
   // <args>    the script name, which becomes arg[0] (M4)
   // krun exits with <exit-code>: 1 until <k> empties, so a stuck run or an
   // error fails.
@@ -60,6 +64,7 @@ module LUA-CONFIG
       <fdefs> .Map </fdefs>
       <hook> #noHook </hook>
       <inHook> false </inHook>
+      <nCcalls> 2 </nCcalls>
       <nextFn> 0 </nextFn>
       <args> $ARGS:String </args>
       <output stream="stdout"> .List </output>
@@ -86,35 +91,40 @@ module LUA-CONFIG
   //   #error(msg)    luaL_error, raised by a library function: the line of
   //                  its caller (luaL_where(L, 1))
   syntax KItem ::= #error(String) | #rtError(String) | #throw(Val) | #halted(Val)
-                 | #catch(Map, List, List, Val) | #caught(Val, Val) | "#xpres"
+                 | #catch(Map, List, List, Val, Int) | #caught(Val, Val) | "#xpres"
                  // the end of a resumed coroutine's continuation: its id, and
-                 // the resumer's coroutine, env, varargs and call stack
-                 | #coBoundary(Int, Int, Map, List, List)
-                 // after a call that is a C boundary for yields (metamethods,
-                 // generic-for iterators: luaD_call in 5.1)
-                 | "#mmMark"
-  rule <k> #vals(R) ~> #mmMark => #vals(R) ...</k>
-  rule <k> V:Val ~> #mmMark => V ...</k>
+                 // the resumer's coroutine, env, varargs, call stack, nCcalls
+                 | #coBoundary(Int, Int, Map, List, List, Int)
+
+  // A call made through C (luaD_call): it counts towards the 200 nested C
+  // calls ("C stack overflow"), and yields cannot cross it (#cRet).
+  syntax KItem ::= #cCall(Val, List, K) | "#cRet"
+  rule <k> #cCall(F, Args, E) => #applyE(F, Args, E) ~> #cRet ...</k> <nCcalls> N => N +Int 1 </nCcalls>
+    requires N +Int 1 <Int 200
+  rule <k> #cCall(_, _, _) => #rtError("C stack overflow") ...</k> <nCcalls> N </nCcalls>
+    requires N +Int 1 >=Int 200
+  rule <k> #vals(R) ~> #cRet => #vals(R) ...</k> <nCcalls> N => N -Int 1 </nCcalls>
   rule <k> #rtError(M) => #throw(#where(#level(S, 0), Src) +String M) ...</k>
        <callStack> S </callStack> <args> Src </args>
   rule <k> #error(M) => #throw(#where(#level(S, 1), Src) +String M) ...</k>
        <callStack> S </callStack> <args> Src </args>
 
-  rule <k> #throw(V) ~> #catch(Env, VA, St, H) => #caught(V, H) ...</k>
+  rule <k> #throw(V) ~> #catch(Env, VA, St, H, NC) => #caught(V, H) ...</k>
        <env> _ => Env </env> <varargs> _ => VA </varargs> <callStack> _ => St </callStack>
+       <nCcalls> _ => NC </nCcalls>
   rule <k> #throw(_) ~> (I:KItem => .K) ...</k> requires notBool isCatchItem(I)
   rule <k> #throw(V) => #write(2, "lua: " +String #errMsg(V) +String "\n") ~> #halted(V) </k>
        <errors> ... .List => ListItem("lua: " +String #errMsg(V) +String "\n") </errors>
   // pcall: (false, error); xpcall: (false, handler(error)). A normal
   // return gives (true, results...).
   rule <k> #caught(V, nil) => #vals(ListItem(false) ListItem(V)) ...</k>
-  rule <k> #caught(V, H) => #apply(H, ListItem(V)) ~> #first ~> #xpres ...</k> requires H =/=K nil
+  rule <k> #caught(V, H) => #cCall(H, ListItem(V), .K) ~> #first ~> #xpres ...</k> requires H =/=K nil
   rule <k> V:Val ~> #xpres => #vals(ListItem(false) ListItem(V)) ...</k>
-  rule <k> #vals(L) ~> #catch(_, _, _, _) => #vals(ListItem(true) L) ...</k>
+  rule <k> #vals(L) ~> #catch(_, _, _, _, _) => #vals(ListItem(true) L) ...</k>
 
   syntax Bool ::= isCatchItem(KItem) [function, total]
-  rule isCatchItem(#catch(_, _, _, _)) => true
-  rule isCatchItem(#coBoundary(_, _, _, _, _)) => true
+  rule isCatchItem(#catch(_, _, _, _, _)) => true
+  rule isCatchItem(#coBoundary(_, _, _, _, _, _)) => true
   rule isCatchItem(_) => false [owise]
 
   syntax String ::= #errMsg(Val) [function, total]
@@ -189,7 +199,7 @@ module LUA-CONFIG
   // is running (lua's allowhook). The hook gets (event, line).
   syntax HookState ::= "#noHook" | #hook(Val, String, Int)
   syntax KItem ::= #hookEv(String, Val) | "#hookDone"
-  rule <k> #hookEv(Ev, Ln) => #apply(H, ListItem(Ev) ListItem(Ln)) ~> #discard ~> #hookDone ...</k>
+  rule <k> #hookEv(Ev, Ln) => #cCall(H, ListItem(Ev) ListItem(Ln), .K) ~> #discard ~> #hookDone ...</k>
        <hook> #hook(H, M, _) </hook> <inHook> false => true </inHook>
     requires #maskHas(M, Ev)
   rule <k> #hookEv(_, _) => .K ...</k> [owise]
@@ -281,7 +291,7 @@ module LUA-CONFIG
   rule <k> nil ~> #gtRaw(T, K, C) => #getTM(T, "__index") ~> #gtTM(T, K, C, true) ...</k>
   rule <k> nil ~> #gtTM(_, _, _, true) => nil ...</k>
   rule <k> nil ~> #gtTM(V, _, _, false) => #rtError("attempt to index a " +String #type(V) +String " value") ...</k>
-  rule <k> H:Val ~> #gtTM(V, K, _, _) => #apply(H, ListItem(V) ListItem(K)) ~> #mmMark ~> #first ...</k>
+  rule <k> H:Val ~> #gtTM(V, K, _, _) => #cCall(H, ListItem(V) ListItem(K), .K) ~> #first ...</k>
     requires #type(H) ==String "function"
   rule <k> H:Val ~> #gtTM(_, K, C, _) => #gettable(H, K, C +Int 1) ...</k>
     requires H =/=K nil andBool #type(H) =/=String "function"
@@ -304,7 +314,7 @@ module LUA-CONFIG
     requires C <Int 100 andBool notBool isTRef(T)
   rule <k> nil ~> #stTM(tref(T), K, V, _, true) => #rawsetT(T, K, V) ...</k>
   rule <k> nil ~> #stTM(T, _, _, _, false) => #rtError("attempt to index a " +String #type(T) +String " value") ...</k>
-  rule <k> H:Val ~> #stTM(T, K, V, _, _) => #apply(H, ListItem(T) ListItem(K) ListItem(V)) ~> #mmMark ~> #discard ...</k>
+  rule <k> H:Val ~> #stTM(T, K, V, _, _) => #cCall(H, ListItem(T) ListItem(K) ListItem(V), .K) ~> #discard ...</k>
     requires #type(H) ==String "function"
   rule <k> H:Val ~> #stTM(_, K, V, C, _) => #settable(H, K, V, C +Int 1) ...</k>
     requires H =/=K nil andBool #type(H) =/=String "function"
