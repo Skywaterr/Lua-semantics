@@ -1,0 +1,55 @@
+
+
+tonumber (5.1 and older, 5.2, fixed)
+Used for parsing any numbers, and the 5.1 reference describes
+its limitation in that version, but the limitation isn't followed by the compiled interpreter.
+tonumber(negative hex value, 16) in lua 5.1 and before does not follow their spec.
+It returns a non-nil value, usually -1 (or the largest unsigned value).
+
+
+arg table (5.0, 5.1, not fixed)
+In 5.0, local to functions with variable arguments, there is an implicitly defined table
+named "arg". In 5.1, they did away with that, and that table is only defined when a SELECT
+call tries to iterate over the function's variable arguments. Additionally, "arg" in 5.1
+has been moved to be the implict global script argument table (like argv in C++) in the spec,
+but it is NOT there in the reference interpreter. It is only defined under _G.arg.
+
+
+
+string.format
+Generally follows C's `printf` behavior for format specifiers. However, null characters are only supported 
+for the `%q` format specifier, where the output is an escaped form of the input.
+
+For example,
+`string.format("a\0b")` should be rejected
+`string.format("%s", "c\0d")` should be rejected
+`string.format("%q", "e\0f")` will return `"e\\000f"`
+
+In the official C implementation, inputs with null characters are processed up to the null character,
+and later characters are silently discarded.
+
+Following the above example,
+`string.format("a\0b")` will return `"a"`
+`string.format("%s", "c\0d")` will return `"c"`
+`string.format("%q", "e\0f")` will return `"e\\000f"`
+
+
+
+Regular expression matchers have two modes:
+    Pattern mode, which uses special characters
+    Plain mode, which matches characters exactly
+
+In pattern mode, the lua reference says that your pattern 
+cannot contain null bytes (\0). However, the C implementation
+allows this:
+
+("a\0b"):find("\0") returns 2, the index where the null byte is.
+It should throw an error instead.
+
+
+
+select
+Functions may take varags (`...`).
+`select(index, ...)` with an integer `index` is used to get one of these arguments.
+Additionally, `select("#", ...)` returns the number of arguments.
+Any other input (e.g. `"#0"`) is undefined behavior.

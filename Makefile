@@ -84,7 +84,7 @@ $(K_OUT)/%.out: tests/%.lua $(KOMPILED)/timestamp | $(K_OUT) $(K_LOGS)
 # Compare each spec test's output with its hand-written expectation.
 spec: kompile
 	@fail=0; \
-	$(foreach f,$(SPEC_SRCS),if scripts/klua $(f) 2> /dev/null | diff $(f:.lua=.expected) - > /dev/null; \
+	$(foreach f,$(SPEC_SRCS),if scripts/klua $(f) 2> /dev/null | diff -u $(f:.lua=.expected) - ; \
 		then echo "spec ok    $(f)"; else echo "spec FAIL  $(f) (diff against $(f:.lua=.expected))"; fail=1; fi;) \
 	exit $$fail
 

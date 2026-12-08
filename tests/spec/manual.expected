@@ -1,15 +1,21 @@
 16	31	nil	nil	nil
 nil	nil	nil	nil	inf
 false	tests/spec/manual.lua:12: attempt to perform arithmetic on a string value
+
 255	nil	nil	nil	16	35
+
 true	2
-false	tests/spec/manual.lua:26: bad argument #2 to 'format' (string contains zeros)
-false	tests/spec/manual.lua:27: bad argument #1 to 'format' (string contains zeros)
+
+false	tests/spec/manual.lua:29: bad argument #2 to 'format' (string contains zeros)
+false	tests/spec/manual.lua:30: bad argument #1 to 'format' (string contains zeros)
 true
+
 2	2	2
-false	tests/spec/manual.lua:33: bad argument #1 to 'find' (pattern contains zeros)
-false	tests/spec/manual.lua:34: bad argument #2 to 'gsub' (pattern contains zeros)
+false	tests/spec/manual.lua:37: bad argument #1 to 'find' (pattern contains zeros)
+false	tests/spec/manual.lua:38: bad argument #2 to 'gsub' (pattern contains zeros)
+
 3
-false	tests/spec/manual.lua:39: bad argument #1 to 'select' (number expected, got string)
+false	tests/spec/manual.lua:44: bad argument #1 to 'select' (number expected, got string)
+
 false	boom
-false	tests/spec/manual.lua:45: boom
+false	tests/spec/manual.lua:51: boom
