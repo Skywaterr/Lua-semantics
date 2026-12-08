@@ -1,0 +1,144 @@
+Lua	tests/scripts_out/feature-debug.lua	@tests/scripts_out/feature-debug.lua	3	3	3	nil		true
+C	[C]	=[C]	-1	-1	-1	?	field	true
+Lua	tests/scripts_out/feature-debug.lua	@tests/scripts_out/feature-debug.lua	3	3	3	?	field	true
+Lua	tests/scripts_out/feature-debug.lua	@tests/scripts_out/feature-debug.lua	3	3	3	nil		true
+C	[C]	=[C]	-1	-1	-1	?	field	true
+Lua	tests/scripts_out/feature-debug.lua	@tests/scripts_out/feature-debug.lua	3	3	3	nil		true
+C	[C]	=[C]	-1	-1	-1	nil		true
+Lua	tests/scripts_out/feature-debug.lua	@tests/scripts_out/feature-debug.lua	3	3	nil	nil	nil	false
+nil
+nil	nil	nil	nil	nil	3	nil	nil	false
+nil	nil	nil	nil	nil	nil	nil		false
+nil	nil	nil	nil	nil	nil	nil		false
+nil	nil	nil	nil	nil	nil	nil		false
+nil	nil	nil	nil	nil	nil	nil		false
+nil	nil	nil	nil	nil	nil	nil		false
+msg
+stack traceback:
+	tests/scripts_out/feature-debug.lua:3: in function <tests/scripts_out/feature-debug.lua:3>
+	[C]: in function '?'
+	tests/scripts_out/feature-debug.lua:3: in function <tests/scripts_out/feature-debug.lua:3>
+	(tail call): ?
+	(tail call): ?
+	[C]: ?
+stack traceback:
+	tests/scripts_out/feature-debug.lua:3: in function <tests/scripts_out/feature-debug.lua:3>
+	[C]: in function '?'
+	tests/scripts_out/feature-debug.lua:3: in function <tests/scripts_out/feature-debug.lua:3>
+	(tail call): ?
+	(tail call): ?
+	[C]: ?
+in deep
+stack traceback:
+	tests/scripts_out/feature-debug.lua:3: in function <tests/scripts_out/feature-debug.lua:3>
+	[C]: in function '?'
+	tests/scripts_out/feature-debug.lua:3: in function 'L'
+	tests/scripts_out/feature-debug.lua:3: in function <tests/scripts_out/feature-debug.lua:3>
+	[C]: in function '?'
+	tests/scripts_out/feature-debug.lua:3: in function '?'
+	tests/scripts_out/feature-debug.lua:3: in function <tests/scripts_out/feature-debug.lua:3>
+	[C]: in function '?'
+	tests/scripts_out/feature-debug.lua:3: in function <tests/scripts_out/feature-debug.lua:3>
+	(tail call): ?
+	(tail call): ?
+	[C]: ?
+from level 2
+stack traceback:
+	[C]: in function '?'
+	tests/scripts_out/feature-debug.lua:3: in function <tests/scripts_out/feature-debug.lua:3>
+	(tail call): ?
+	(tail call): ?
+	[C]: ?
+true	table
+deep recursion
+stack traceback:
+	tests/scripts_out/feature-debug.lua:3: in function '?'
+	tests/scripts_out/feature-debug.lua:3: in function <tests/scripts_out/feature-debug.lua:3>
+	[C]: in function '?'
+	tests/scripts_out/feature-debug.lua:3: in function '?'
+	tests/scripts_out/feature-debug.lua:3: in function <tests/scripts_out/feature-debug.lua:3>
+	[C]: in function '?'
+	tests/scripts_out/feature-debug.lua:3: in function '?'
+	tests/scripts_out/feature-debug.lua:3: in function <tests/scripts_out/feature-debug.lua:3>
+	[C]: in function '?'
+	tests/scripts_out/feature-debug.lua:3: in function '?'
+	tests/scripts_out/feature-debug.lua:3: in function <tests/scripts_out/feature-debug.lua:3>
+	...
+	tests/scripts_out/feature-debug.lua:3: in function '?'
+	tests/scripts_out/feature-debug.lua:3: in function <tests/scripts_out/feature-debug.lua:3>
+	[C]: in function '?'
+	tests/scripts_out/feature-debug.lua:3: in function '?'
+	tests/scripts_out/feature-debug.lua:3: in function <tests/scripts_out/feature-debug.lua:3>
+	[C]: in function '?'
+	tests/scripts_out/feature-debug.lua:3: in function <tests/scripts_out/feature-debug.lua:3>
+	(tail call): ?
+	(tail call): ?
+	[C]: ?
+function
+return:? call:? call:? call:? call:? return:? return:? return:? call:? call:? return:? return:? call:? return:? call:? call:? call:? call:? call:? call:? return:? return:? return:? call:? call:? return:? return:? call:? return:? call:? call:? call:? call:? call:? call:? return:? return:? return:? call:? call:? return:? return:? call:? return:? call:? call:? return:? return:? return:? return:? return:? call:? call:? return:? return:? tail return:? call:? call:? call:? call:? return:? return:? return:? call:? call:? return:? return:? call:? return:? call:? call:? call:? call:? call:? call:? return:? return:? return:? call:? call:? return:? return:? call:? return:? call:? call:? return:? return:? return:? return:? return:? call:? call:? return:? return:? tail return:? call:? call:? call:? call:? return:? return:? return:? call:? call:? return:? return:? call:? return:? call:? call:? call:? call:? call:? call:? return:? return:? return:? call:? call:? return:? return:? call:? return:? call:? call:? return:? return:? return:? return:? return:? call:? call:? return:? return:? tail return:? call:? call:? call:? call:? return:? return:? return:? call:? call:? return:? return:? call:? return:? call:? call:? call:? call:? call:? call:? return:? return:? return:? call:? call:? return:? return:? call:? return:? call:? call:? return:? return:? return:? return:? return:? call:? call:? return:? return:? tail return:? call:? call:? call:? call:? return:? return:? return:? call:? call:? return:? return:? call:? return:? call:? call:? call:? call:? call:? call:? return:? return:? return:? call:? call:? return:? return:? call:? return:? call:? call:? return:? return:? return:? return:? return:? call:? call:? return:? return:? tail return:? call:? call:? call:? call:? return:? return:? return:? call:? call:? return:? return:? call:? return:? call:? call:? call:? call:? call:? call:? return:? return:? return:? call:? call:? return:? return:? call:? return:? call:? call:? return:? return:? return:? return:? return:? call:? call:? return:? return:? tail return:? call:? call:? call:? call:? return:? return:? return:? call:? call:? return:? return:? call:? return:? call:? call:? call:? call:? call:? call:? return:? return:? return:? call:? call:? return:? return:? call:? return:? call:? call:? return:? return:? return:? return:? return:? call:? call:? return:? return:? tail return:? call:? call:? call:? call:? return:? return:? return:? call:? call:? return:? return:? call:? return:? call:? call:? call:? call:? call:? call:? return:? return:? return:? call:? call:? return:? return:? call:? return:? call:? call:? return:? return:? return:? return:? return:? call:? call:? return:? return:? tail return:? call:? call:? call:? call:? return:? return:? return:? call:? call:? return:? return:? call:? return:? call:? call:? call:? call:? call:? call:? return:? return:? return:? call:? call:? return:? return:? call:? return:? call:? call:? return:? return:? return:? return:? return:? call:? call:? return:? return:? tail return:? call:? call:? return:? return:? call:? call:? call:? call:? return:? return:? return:? call:? call:? return:? return:? call:? return:? call:? call:? return:? return:? call:? call:? return:? return:? tail return:? call:? call:? call:? call:? return:? return:? return:? call:? call:? return:? return:? call:? return:? call:? call:? call:? call:? call:? call:? return:? return:? return:? call:? call:? return:? return:? call:? return:? call:? call:? return:? return:? return:? return:? return:? call:? call:? return:? return:? tail return:? return:? return:? call:? call:? return:? return:? call:? call:? call:? call:? return:? return:? return:? call:? call:? return:? return:? call:? return:? call:? call:? call:? call:? call:? call:? return:? return:? return:? call:? call:? return:? return:? call:? return:? call:? call:? call:? call:? call:? call:? return:? return:? return:? call:? call:? return:? return:? call:? return:? call:? call:? return:? return:? return:? return:? return:? call:? call:? return:? return:? tail return:? call:? call:? call:? call:? return:? return:? return:? call:? call:? return:? return:? call:? return:? call:? call:? call:? call:? call:? call:? return:? return:? return:? call:? call:? return:? return:? call:? return:? call:? call:? return:? return:? return:? return:? return:? call:? call:? return:? return:? tail return:? call:? call:? call:? call:? return:? return:? return:? call:? call:? return:? return:? call:? return:? call:? call:? call:? call:? call:? call:? return:? return:? return:? call:? call:? return:? return:? call:? return:? call:? call:? return:? return:? return:? return:? return:? call:? call:? return:? return:? tail return:? call:? call:? call:? call:? return:? return:? return:? call:? call:? return:? return:? call:? return:? call:? call:? call:? call:? call:? call:? return:? return:? return:? call:? call:? return:? return:? call:? return:? call:? call:? return:? return:? return:? return:? return:? call:? call:? return:? return:? tail return:? call:? call:? call:? call:? return:? return:? return:? call:? call:? return:? return:? call:? return:? call:? call:? call:? call:? call:? call:? return:? return:? return:? call:? call:? return:? return:? call:? return:? call:? call:? return:? return:? return:? return:? return:? call:? call:? return:? return:? tail return:? return:? return:? call:? call:? return:? return:? tail return:? tail return:? call:? call:? call:? call:? return:? return:? return:? call:? call:? return:? return:? call:? return:? call:? call:? call:? call:? call:? call:? return:? return:? return:? call:? call:? return:? return:? call:? return:? call:? call:? call:? call:? return:? return:? call:? return:? call:? call:? return:? return:? call:? return:? call:? return:? call:? call:? call:? call:? call:? return:? call:? call:? return:? call:? return:? return:? call:? call:? return:? return:? return:? call:? return:? return:? return:? return:? call:? return:? call:? call:? call:? call:? call:? return:? call:? call:? return:? call:? return:? return:? call:? call:? return:? return:? call:? call:? return:? call:? return:? return:? call:? call:? return:? return:? return:? call:? return:? return:? return:? return:? call:? return:? call:? call:? call:? call:? call:? return:? call:? call:? return:? call:? return:? return:? call:? call:? return:? return:? call:? call:? return:? call:? return:? return:? call:? call:? return:? return:? return:? call:? return:? return:? return:? return:? call:? return:? call:? call:? call:? call:? call:? return:? call:? call:? return:? call:? return:? return:? call:? call:? return:? return:? call:? call:? return:? call:? return:? return:? call:? call:? return:? return:? return:? call:? return:? return:? return:? return:? call:? return:? call:? call:? return:? return:? call:? return:? call:? call:? call:? call:? call:? return:? call:? call:? return:? call:? return:? return:? call:? call:? return:? return:? call:? call:? return:? call:? return:? return:? call:? call:? return:? return:? return:? call:? return:? return:? return:? return:? call:? return:? call:? call:? call:? call:? call:? return:? call:? call:? return:? call:? return:? return:? call:? call:? return:? return:? return:? call:? return:? return:? return:? return:? return:? return:? return:? return:? return:? call:? call:? return:? return:? tail return:? call:? call:? call:? call:? return:? return:? return:? call:? call:? return:? return:? call:? return:? call:? call:? call:? call:? call:? call:? return:? return:? return:? call:? call:? return:? return:? call:? return:? call:? call:? return:? return:? return:? return:? return:? call:? call:? return:? return:? tail return:? call:? call:? call:? call:? return:? return:? return:? call:? call:? return:? return:? call:? return:? call:? call:? call:? call:? call:? call:? return:? return:? return:? call:? call:? return:? return:? call:? return:? call:? call:? return:? return:? return:? return:? return:? call:? call:? return:? return:? tail return:? call:? call:? call:? call:? return:? return:? return:? call:? call:? return:? return:? call:? return:? call:? call:? call:? call:? call:? call:? return:? return:? return:? call:? call:? return:? return:? call:? return:? call:? call:? return:? return:? return:? return:? return:? call:? call:? return:? return:? tail return:? call:? call:? call:? call:? return:? return:? return:? call:? call:? return:? return:? call:? return:? call:? call:? call:? call:? call:? call:? return:? return:? return:? call:? call:? return:? return:? call:? return:? call:? call:? return:? return:? return:? return:? return:? call:? call:? return:? return:? tail return:? call:? call:? call:? call:? return:? return:? return:? call:? call:? return:? return:? call:? return:? call:? call:? call:? call:? call:? call:? return:? return:? return:? call:? call:? return:? return:? call:? return:? call:? call:? return:? return:? return:? return:? return:? call:? call:? return:? return:? tail return:? call:? call:? call:? call:? return:? return:? return:? call:? call:? return:? return:? call:? return:? call:? call:? call:? call:? call:? call:? return:? return:? return:? call:? call:? return:? return:? call:? return:? call:? call:? return:? return:? return:? return:? return:? call:? call:? return:? return:? tail return:? call:? call:? call:? call:? return:? return:? return:? call:? call:? return:? return:? call:? return:? call:? call:? call:? call:? call:? call:? return:? return:? return:? call:? call:? return:? return:? call:? return:? call:? call:? return:? return:? return:? return:? return:? call:? call:? return:? return:? tail return:? call:? call:? call:? call:? return:? return:? return:? call:? call:? return:? return:? call:? return:? call:? call:? call:? call:? call:? call:? return:? return:? return:? call:? call:? return:? return:? call:? return:? call:? call:? return:? return:? return:? return:? return:? call:? call:? return:? return:? tail return:? call:? call:? call:? call:? return:? return:? return:? call:? call:? return:? return:? call:? return:? call:? call:? call:? call:? call:? call:? return:? return:? return:? call:? call:? return:? return:? call:? return:? call:? call:? return:? return:? return:? return:? return:? call:? call:? return:? return:? tail return:? call:? call:? call:? call:? return:? return:? return:? call:? call:? return:? return:? call:? return:? call:? call:? call:? call:? call:? call:? return:? return:? return:? call:? call:? return:? return:? call:? return:? call:? call:? return:? return:? return:? return:? return:? call:? call:? return:? return:? tail return:? call:? call:? call:? call:? return:? return:? return:? call:? call:? return:? return:? call:? return:? call:? call:? call:? call:? call:? call:? return:? return:? return:? call:? call:? return:? return:? call:? return:? call:? call:? return:? return:? return:? return:? return:? call:? call:? return:? return:? tail return:? call:? call:? call:? call:? return:? return:? return:? call:? call:? return:? return:? call:? return:? call:? call:? call:? call:? call:? call:? return:? return:? return:? call:? call:? return:? return:? call:? return:? call:? call:? return:? return:? return:? return:? return:? call:? call:? return:? return:? tail return:? call:? call:? call:? call:? return:? return:? return:? call:? call:? return:? return:? call:? return:? call:? call:? call:? call:? call:? call:? return:? return:? return:? call:? call:? return:? return:? call:? return:? call:? call:? return:? return:? return:? return:? return:? call:? call:? return:? return:? tail return:? call:? call:? call:? call:? return:? return:? return:? call:? call:? return:? return:? call:? return:? call:? call:? call:? call:? call:? call:? return:? return:? return:? call:? call:? return:? return:? call:? return:? call:? call:? return:? return:? return:? return:? return:? call:? call:? return:? return:? tail return:? call:? return:? call:? call:? return:? return:? call:? call:? return:? return:? call:? return:? call:? call:? return:? return:? call:? call:? return:? return:? call:? call:? return:? return:? call:?
+nil		0
+line:3:? line:3:? line:3:? line:3:? line:3:? line:3:? line:3:? line:3:? line:3:? line:3:? line:3:? line:3:? line:3:? line:3:? line:3:? line:3:? line:3:? line:3:? line:3:? line:3:? line:3:? line:3:? line:3:? line:3:? line:3:? line:3:? line:3:?
+return	nil
+call	nil
+return	nil
+call	nil
+call	nil
+return	nil
+return	nil
+call	nil
+call	nil
+call	nil
+call	nil
+return	nil
+return	nil
+return	nil
+call	nil
+call	nil
+return	nil
+return	nil
+call	nil
+return	nil
+call	nil
+call	nil
+call	nil
+call	nil
+call	nil
+call	nil
+return	nil
+return	nil
+return	nil
+call	nil
+call	nil
+return	nil
+return	nil
+call	nil
+return	nil
+call	nil
+call	nil
+return	nil
+return	nil
+return	nil
+return	nil
+return	nil
+call	nil
+call	nil
+return	nil
+return	nil
+tail return	nil
+call	nil
+true	cr	0
+locked	table
+nil
+true	table
+3	0.30102999566398	0.5	-0.75	0	6	3	-3	5	0
+1.1752011936438	1.5430806348152	0.76159415595576	0	1
+255	35	511	nil	16	nil	nil
+true	0	false	200	true
+false	false	bad argument #1 to '?' (invalid option 'bogus')
+2023-11-14 22:13:20 Tuesday November 318 2 PM 10 23 Tue Nov Tue Nov 14 22:13:20 2023 11/14/23 22:13:20 %
+2023	11	14	22	13	20	3	318	false
+6	nil	C	number	number
+false	field 'day' missing in date table
+abc
+true	true
+file	nil	userdata	true

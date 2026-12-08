@@ -1,0 +1,65 @@
+false	Luraph Script:7: tests/scripts_out/feature-errors.lua:3: attempt to index field '?' (a nil value)
+false	Luraph Script:8: tests/scripts_out/feature-errors.lua:3: attempt to index field '?' (a nil value)
+false	Luraph Script:9: tests/scripts_out/feature-errors.lua:3: attempt to call field '?' (a nil value)
+false	Luraph Script:10: tests/scripts_out/feature-errors.lua:3: attempt to call field '?' (a nil value)
+false	Luraph Script:11: tests/scripts_out/feature-errors.lua:3: attempt to index field '?' (a nil value)
+false	Luraph Script:12: tests/scripts_out/feature-errors.lua:3: attempt to call field '?' (a nil value)
+false	Luraph Script:13: tests/scripts_out/feature-errors.lua:3: attempt to index field '?' (a nil value)
+false	Luraph Script:14: tests/scripts_out/feature-errors.lua:3: attempt to index field '?' (a nil value)
+false	Luraph Script:15: tests/scripts_out/feature-errors.lua:3: attempt to perform arithmetic on field '?' (a table value)
+false	Luraph Script:16: tests/scripts_out/feature-errors.lua:3: attempt to perform arithmetic on field '?' (a nil value)
+false	Luraph Script:17: tests/scripts_out/feature-errors.lua:3: attempt to concatenate field '?' (a nil value)
+false	Luraph Script:18: tests/scripts_out/feature-errors.lua:3: attempt to concatenate local 'N' (a table value)
+false	Luraph Script:19: tests/scripts_out/feature-errors.lua:3: attempt to get length of field '?' (a nil value)
+false	Luraph Script:20: tests/scripts_out/feature-errors.lua:3: attempt to perform arithmetic on field '?' (a table value)
+false	Luraph Script:21: tests/scripts_out/feature-errors.lua:3: attempt to compare two table values
+false	Luraph Script:22: tests/scripts_out/feature-errors.lua:3: attempt to compare number with string
+false	Luraph Script:23: tests/scripts_out/feature-errors.lua:3: attempt to compare table with number
+false	Luraph Script:24: tests/scripts_out/feature-errors.lua:3: attempt to index field '?' (a nil value)
+false	Luraph Script:25: tests/scripts_out/feature-errors.lua:3: attempt to perform arithmetic on field '?' (a string value)
+false	Luraph Script:26: tests/scripts_out/feature-errors.lua:3: attempt to perform arithmetic on field '?' (a table value)
+false	Luraph Script:27: tests/scripts_out/feature-errors.lua:3: table index is nil
+false	Luraph Script:28: tests/scripts_out/feature-errors.lua:3: table index is NaN
+false	attempt to call a nil value
+false	attempt to call a table value
+false	Luraph Script:34: Luraph Script:33: tests/scripts_out/feature-errors.lua:3: thrown
+false	thrown
+false	thrown
+false	direct
+false	nil
+2
+false	table	42
+false	42
+false	Luraph Script:44: tests/scripts_out/feature-errors.lua:3: msg
+false	my msg
+false	assertion failed!
+false	assertion failed!
+1	2	3
+false	bad argument #1 to '?' (value expected)
+3
+false	Luraph Script:56: tests/scripts_out/feature-errors.lua:3: bad argument #1 to '?' (string expected, got no value)
+false	Luraph Script:57: tests/scripts_out/feature-errors.lua:3: bad argument #2 to '?' (number expected, got no value)
+false	Luraph Script:58: tests/scripts_out/feature-errors.lua:3: bad argument #1 to '?' (string expected, got no value)
+false	bad argument #1 to '?' (string expected, got no value)
+false	Luraph Script:60: tests/scripts_out/feature-errors.lua:3: bad argument #1 to '?' (number expected, got string)
+false	Luraph Script:61: tests/scripts_out/feature-errors.lua:3: bad argument #1 to '?' (table expected, got number)
+false	Luraph Script:62: tests/scripts_out/feature-errors.lua:3: bad argument #1 to 'r' (table expected, got nil)
+false	bad argument #2 to '?' (number expected, got string)
+false	tests/scripts_out/feature-errors.lua:3: attempt to call field '?' (a nil value)
+false	Luraph Script:65: tests/scripts_out/feature-errors.lua:3: bad argument #1 to '?' (table expected, got nil)
+false	Luraph Script:66: tests/scripts_out/feature-errors.lua:3: bad argument #2 to '?' (number expected, got table)
+true	1	2	3
+true
+true	false	inner
+false	rethrown: first
+false	handled: Luraph Script:76: tests/scripts_out/feature-errors.lua:3: x
+true	fine	2
+false	LURAPH SCRIPT:78: TESTS/SCRIPTS_OUT/FEATURE-ERRORS.LUA:3: ATTEMPT TO INDEX FIELD '?' (A NIL VALUE)
+false	Luraph Script:82: Luraph Script:81: tests/scripts_out/feature-errors.lua:3: no field foo
+false	Luraph Script:83: tests/scripts_out/feature-errors.lua:3: in comparator
+false	Luraph Script:84: tests/scripts_out/feature-errors.lua:3: in gsub a
+count	2
+true	value 7
+false	Luraph Script:95: tests/scripts_out/feature-errors.lua:3: missing
+err,err,err
+done

@@ -1,0 +1,7 @@
+tests/scripts_out/trace-globals.lua:3: a is now 1 (was nil)
+tests/scripts_out/trace-globals.lua:3: b is now 2 (was nil)
+tests/scripts_out/trace-globals.lua:3: a is now 10 (was 1)
+tests/scripts_out/trace-globals.lua:3: b is now 20 (was 2)
+tests/scripts_out/trace-globals.lua:3: b is now nil (was 20)
+tests/scripts_out/trace-globals.lua:3: b is now 200 (was nil)
+10	200	nil

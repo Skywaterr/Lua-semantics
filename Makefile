@@ -9,7 +9,7 @@ OBJS := $(patsubst tests/%.lua,reference-output/%.out,$(SRCS))
 # a corresponding .out file in reference-output of the same name.
 generate: $(OBJS)
 
-DIR1 ?= compare-test-output
+DIR1 ?= reference-output-obfuscated
 DIR2 ?= reference-output
 
 # Compare two directories for matching files and file contents.
@@ -99,3 +99,17 @@ $(K_OUT) $(K_LOGS):
 
 clean-k:
 	rm -rf $(K_OUT) $(K_LOGS)
+
+# ---------------------------------------------------------------------------
+# Obfuscated Lua
+# ---------------------------------------------------------------------------
+
+.PHONY: generate-obfuscated
+
+reference-output-obfuscated:
+	mkdir -p $@
+
+generate-obfuscated: $(SRCS:tests/%.lua=reference-output-obfuscated/%.out)
+
+reference-output-obfuscated/%.out: tests/scripts_out/%.lua reference-output-obfuscated
+	lua "$<" > "$@"

@@ -47,9 +47,96 @@ allows this:
 It should throw an error instead.
 
 
-
 select
 Functions may take varags (`...`).
 `select(index, ...)` with an integer `index` is used to get one of these arguments.
 Additionally, `select("#", ...)` returns the number of arguments.
 Any other input (e.g. `"#0"`) is undefined behavior.
+
+
+
+Contextual information
+Virtual Machines (VMs) are a common obfuscation technique where a program is compiled
+to an intermediate "virtual" byte-code, and then run via an interpreter, the "Virtual Machine."
+Oftentimes, the byte-code can be randomized and heavily convoluted.
+This extra layer of indirection adds extra burden to anyone attempting to reverse engineer
+the code.
+
+Lua is built on top of C.
+
+setfenv(reference-implementation, luraph)
+Within a lua function, by default, if you initialize a variable with some value,
+it will write this value to the global environment:
+
+function()
+    variable = 1
+    return variable
+
+However, if you declare this variable to be a local, it will stay in the local
+environment:
+
+function()
+    local variable = 1
+    return variable
+
+As a Lua writer, you may not want to write local on every variable inside of a 
+large function, and there is a standard library lua call that can redirect every
+single variable to your local table without the local keyword:
+
+function()
+    setfenv(1, {})
+    var = 1 
+    return variable
+
+Why is setfenv useful? Sandboxing. Consider the following
+
+function sandbox()
+    try_some_malicious_code_here()
+end
+
+setfenv(sandbox, {})
+sandbox()
+
+The number here refers to the stack frame that our table lives in. In the reference
+implementation of Lua, this is well-defined. However, Luraph shoves an entires 
+virtual machine into its output source file, for which there is a lot of extra 
+nested function calls. The function that you defined that calls setfenv will sometimes
+not be at level 1, but nested inside of other calls. Depending on the
+randomly generated VM, the output will only sometimes be correct.
+
+Therefore, the obfuscator breaks this library call, nondeterministically.
+
+
+Coroutines
+Coroutines give you suspendable functions that work with resume and yield.
+Let's say we want to build a simple counter. 
+
+function ()
+  local i = 1
+  while true do
+    i = i + 1
+  end
+
+We can never get out of the infinite loop. If we make this function a coroutine, 
+we can suspend the internal state of the function temporarily with yield:
+
+local next = coroutine.create(function ()
+  local i = 1
+  while true do
+    coroutine.yield(i)
+    i = i + 1
+  end
+end)
+
+How do we get the yielded value? We call resume:
+
+print(coroutine.resume(next))
+
+This will print the currently yielded value, and have
+the coroutine run all the way until the next yield, and stopping there.
+Why do we use these? This is how Lua extensions eventually builds multithreading,
+by building a scheduler. They do this by holding a pool of coroutines.
+A schedule could pick from this pool, run one of them until it yields,
+have it go to sleep, and pick another one. 
+
+In the Lua spec, 

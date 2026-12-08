@@ -12,8 +12,8 @@ API_KEY = os.environ.get("LURAPH_API_KEY")
 if not API_KEY:
     raise RuntimeError("Set LURAPH_API_KEY in your environment before running.")
 
-INPUT_DIR = Path(".")
-OUTPUT_DIR = Path("./scripts_out")
+INPUT_DIR = Path("temp")
+OUTPUT_DIR = Path("temp2")
 
 # Replace with exact options required by your selected node (or set enforceSettings: False).
 OBFUSCATE_OPTIONS = {

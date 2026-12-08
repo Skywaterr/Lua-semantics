@@ -1,0 +1,7 @@
+thread	suspended	nil
+start	1	2	running	true
+false	attempt to yield across metamethod/C-call boundary
+dead
+false	cannot resume dead coroutine
+false	cannot resume dead coroutine
+dead	false	cannot resume dead coroutine
